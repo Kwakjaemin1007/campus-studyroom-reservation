@@ -1,6 +1,6 @@
-package com.studyroom.device.reservation;
+package com.studyroom.device.timer;
 
-import com.studyroom.control.reservation.api.IDelayedMessage;
+import com.studyroom.control.timer.api.IDelayedMessage;
 import com.studyroom.domain.DelayedMessage;
 
 import java.time.Clock;

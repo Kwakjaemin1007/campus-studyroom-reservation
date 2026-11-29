@@ -21,8 +21,7 @@ import static org.junit.Assert.assertTrue;
  *  3. 인터페이스(api) 패키지는 다른 것에 기대지 않는다: domain과 자기 api만 본다
  *  4. Boundary는 Control의 api만 본다 (Device를 직접 보지 않는다)
  *  5. 기억하는 데이터는 Device에만: Control 구현은 업무 데이터를 컬렉션 필드로 들고 있지 않는다
- *  6. 예약 상태 변경은 필요한 역할만: 배정은 IAllocationOutcome, 입실 처리는 IAttendance, 취소는 IReservationCommands.
- *     전체 창구(IReservationLifecycle)는 구현과 조립 코드만 쓴다
+ *  6. 예약 상태 변경은 필요한 역할만: 배정은 IAllocationOutcome, 입실 처리는 IAttendance, 취소는 IReservationCommands
  *  7. 구역은 기능 단위다: Device의 어댑터는 같은 이름 구역의 포트만 구현한다(device.credit → control.credit.api)
  *  8. 구역 사이 의존은 한 방향: 구역끼리 순환하지 않는다. 자리 캐시 표시는 예약 구역만, 다른 구역은 읽기(ISlotAvailability)만
  */
@@ -142,7 +141,6 @@ public class ArchitectureRulesTest {
             "IAllocationOutcome", List.of("control.allocation"),
             "IAttendance", List.of(),
             "IReservationCommands", List.of("boundary", "control.policy"),
-            "IReservationLifecycle", List.of(),
             "ISlotStatus", List.of("device.reservation"));
 
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);

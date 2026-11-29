@@ -4,8 +4,10 @@ import com.studyroom.control.reservation.api.CacheUnavailableException;
 import com.studyroom.control.reservation.api.ISlotStatus;
 import com.studyroom.control.credit.api.ICreditLedger;
 import com.studyroom.control.reservation.api.DuplicateRequestException;
-import com.studyroom.control.reservation.api.IDelayedMessage;
-import com.studyroom.control.reservation.api.IReservationLifecycle;
+import com.studyroom.control.timer.api.IDelayedMessage;
+import com.studyroom.control.reservation.api.IAllocationOutcome;
+import com.studyroom.control.reservation.api.IAttendance;
+import com.studyroom.control.reservation.api.IReservationCommands;
 import com.studyroom.control.reservation.api.IReservationRepository;
 import com.studyroom.control.reservation.api.SlotAlreadyTakenException;
 import com.studyroom.control.reservation.api.TransitionResult;
@@ -32,8 +34,14 @@ import java.util.Optional;
  * 크레딧 규칙(팀 미정이라 임시): 보류 요청이 취소·거절되면 환불, 낙찰되면 차감,
  * 확정 뒤의 취소와 노쇼는 환불하지 않는다. 함께 신청한 예약은 구성원마다 자기 몫을 보류한다.
  * 알림은 신청자뿐 아니라 등록된 구성원 전원에게 간다.
+ *
+ * 쓰는 쪽은 필요한 역할만 받는다(인터페이스 분리):
+ *  - IAllocationOutcome   : 배정 결과 기록(보류·확정·거절)  ← 배정 구역
+ *  - IAttendance          : 입실·노쇼 해제·이용 종료         ← 예약 구역의 수신자
+ *  - IReservationCommands : 취소                            ← 학생 API, 정책 구역(시험 기간 등록)
+ * 모든 전이는 조건부 갱신(updateStatusIf)이라 메시지가 늦게 오거나 두 번 와도 결과가 같다.
  */
-public final class ReservationLifecycle implements IReservationLifecycle {
+public final class ReservationLifecycle implements IAllocationOutcome, IAttendance, IReservationCommands {
     /** 입실은 시작 10분 전부터 받는다(4번 회의 수정안). 끝은 노쇼 유예(grace)가 끝나기 전까지다(늦게 잡은 자리는 신청 시각 + 유예, SlotId.checkInDeadline). */
     public static final Duration CHECK_IN_OPENS_BEFORE = Duration.ofMinutes(10);
 

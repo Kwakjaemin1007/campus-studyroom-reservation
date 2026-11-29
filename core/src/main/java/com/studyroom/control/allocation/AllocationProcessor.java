@@ -12,7 +12,7 @@ import com.studyroom.control.policy.api.IPolicyProvider;
 import com.studyroom.control.policy.api.PolicyHandle;
 import com.studyroom.control.policy.api.PolicyLease;
 import com.studyroom.control.reservation.api.IAllocationOutcome;
-import com.studyroom.control.reservation.api.IDelayedMessage;
+import com.studyroom.control.timer.api.IDelayedMessage;
 import com.studyroom.control.reservation.api.IReservationQuery;
 import com.studyroom.domain.ReservationRequest;
 

@@ -28,7 +28,7 @@ import com.studyroom.device.member.StubSsoAuthAdapter;
 import com.studyroom.device.policy.InMemoryActivePolicyStore;
 import com.studyroom.device.policy.InMemoryExamPeriodStore;
 import com.studyroom.device.policy.InMemorySwitchStateStore;
-import com.studyroom.device.reservation.InMemoryDelayedMessageScheduler;
+import com.studyroom.device.timer.InMemoryDelayedMessageScheduler;
 import com.studyroom.device.reservation.InMemoryReservationRepository;
 import com.studyroom.device.reservation.QrCheckInAdapter;
 import com.studyroom.device.reservation.RecordingNotificationAdapter;

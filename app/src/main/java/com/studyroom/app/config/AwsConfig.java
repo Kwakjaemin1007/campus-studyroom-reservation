@@ -24,7 +24,7 @@ import com.studyroom.control.reservation.OutboxRelay;
 import com.studyroom.control.reservation.ReservationLifecycle;
 import com.studyroom.control.reservation.ReservationQueryService;
 import com.studyroom.control.reservation.SessionEndHandler;
-import com.studyroom.control.reservation.api.IDelayedMessage;
+import com.studyroom.control.timer.api.IDelayedMessage;
 import com.studyroom.control.reservation.api.INotifier;
 import com.studyroom.device.member.StubSsoAuthAdapter;
 import com.studyroom.device.reservation.QrCheckInAdapter;

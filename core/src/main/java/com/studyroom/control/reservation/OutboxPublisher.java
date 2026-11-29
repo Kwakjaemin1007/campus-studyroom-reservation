@@ -1,6 +1,6 @@
 package com.studyroom.control.reservation;
 
-import com.studyroom.control.reservation.api.IDelayedMessage;
+import com.studyroom.control.timer.api.IDelayedMessage;
 import com.studyroom.control.reservation.api.INotifier;
 import com.studyroom.control.reservation.api.IReservationRepository;
 import com.studyroom.domain.DelayedMessage;

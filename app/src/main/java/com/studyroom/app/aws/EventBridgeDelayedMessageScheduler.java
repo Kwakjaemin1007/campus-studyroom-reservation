@@ -1,6 +1,6 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.reservation.api.IDelayedMessage;
+import com.studyroom.control.timer.api.IDelayedMessage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyroom.domain.DelayedMessage;
