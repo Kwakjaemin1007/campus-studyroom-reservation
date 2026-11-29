@@ -1,7 +1,7 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.allocation.api.CacheUnavailableException;
-import com.studyroom.control.allocation.api.ISlotStatus;
+import com.studyroom.control.reservation.api.CacheUnavailableException;
+import com.studyroom.control.reservation.api.ISlotStatus;
 import com.studyroom.domain.SlotId;
 import org.redisson.api.RSet;
 import org.redisson.api.RedissonClient;

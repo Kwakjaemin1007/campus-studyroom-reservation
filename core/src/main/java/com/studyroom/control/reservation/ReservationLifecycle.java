@@ -1,7 +1,7 @@
 package com.studyroom.control.reservation;
 
-import com.studyroom.control.allocation.api.CacheUnavailableException;
-import com.studyroom.control.allocation.api.ISlotStatus;
+import com.studyroom.control.reservation.api.CacheUnavailableException;
+import com.studyroom.control.reservation.api.ISlotStatus;
 import com.studyroom.control.credit.api.ICreditLedger;
 import com.studyroom.control.reservation.api.DuplicateRequestException;
 import com.studyroom.control.reservation.api.IDelayedMessage;
@@ -93,11 +93,13 @@ public final class ReservationLifecycle implements IReservationLifecycle {
         } catch (SlotAlreadyTakenException e) {
             // 큐·락을 통과했더라도 DB 유니크 제약이 마지막에 막는다.
             reject(q, "SLOT_TAKEN", policyVersion, policyName);
+            markTakenQuietly(q.slot());
             return ConfirmResult.SLOT_TAKEN;
         } catch (DuplicateRequestException e) {
             return ConfirmResult.DUPLICATE;
         }
         publisher.publishAll(outbox);
+        markTakenQuietly(q.slot());
         return ConfirmResult.CONFIRMED;
     }
 
@@ -227,6 +229,15 @@ public final class ReservationLifecycle implements IReservationLifecycle {
             out.add(OutboxEntry.notify(id, m, type, text));
         }
         return out;
+    }
+
+    /** 자리 상태는 예약 상태에서 나온다. 확정되면 여기서 캐시에 표시한다. */
+    private void markTakenQuietly(SlotId slot) {
+        try {
+            slotStatus.markTaken(slot);
+        } catch (CacheUnavailableException ignored) {
+            // 캐시는 힌트일 뿐이다.
+        }
     }
 
     private void releaseSlotQuietly(SlotId slot) {

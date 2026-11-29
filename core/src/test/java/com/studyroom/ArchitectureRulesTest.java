@@ -24,6 +24,7 @@ import static org.junit.Assert.assertTrue;
  *  6. 예약 상태 변경은 필요한 역할만: 배정은 IAllocationOutcome, 입실 처리는 IAttendance, 취소는 IReservationCommands.
  *     전체 창구(IReservationLifecycle)는 구현과 조립 코드만 쓴다
  *  7. 구역은 기능 단위다: Device의 어댑터는 같은 이름 구역의 포트만 구현한다(device.credit → control.credit.api)
+ *  8. 구역 사이 의존은 한 방향: 구역끼리 순환하지 않는다. 자리 캐시 표시는 예약 구역만, 다른 구역은 읽기(ISlotAvailability)만
  */
 public class ArchitectureRulesTest {
     private static final String BASE = "com.studyroom.";
@@ -141,7 +142,8 @@ public class ArchitectureRulesTest {
             "IAllocationOutcome", List.of("control.allocation"),
             "IAttendance", List.of(),
             "IReservationCommands", List.of("boundary", "control.policy"),
-            "IReservationLifecycle", List.of());
+            "IReservationLifecycle", List.of(),
+            "ISlotStatus", List.of("device.reservation"));
 
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
 
@@ -181,5 +183,32 @@ public class ArchitectureRulesTest {
             if (!zoneOf(d.toPkg()).equals(deviceZone)) violations.add(d.toString());
         }
         assertTrue("어댑터가 다른 구역의 포트를 본다: " + violations, violations.isEmpty());
+    }
+
+    @Test
+    public void zonesDependOnEachOtherInOneDirection() throws IOException {
+        java.util.Map<String, java.util.Set<String>> graph = new java.util.TreeMap<>();
+        for (Dep d : dependencies()) {
+            if (!in(d.fromPkg(), "control") || !in(d.toPkg(), "control")) continue;
+            String from = zoneOf(d.fromPkg()), to = zoneOf(d.toPkg());
+            if (!from.equals(to)) graph.computeIfAbsent(from, k -> new java.util.TreeSet<>()).add(to);
+        }
+        assertTrue("구역 의존을 읽지 못했다", !graph.isEmpty());
+        List<String> cycles = new ArrayList<>();
+        for (String start : graph.keySet()) findCycle(graph, start, start, new ArrayList<>(List.of(start)), cycles);
+        assertTrue("구역이 서로 의존한다: " + cycles, cycles.isEmpty());
+    }
+
+    private static void findCycle(java.util.Map<String, java.util.Set<String>> graph, String start, String at,
+                                  List<String> path, List<String> cycles) {
+        for (String next : graph.getOrDefault(at, java.util.Set.of())) {
+            if (next.equals(start)) {
+                cycles.add(String.join(" → ", path) + " → " + start);
+            } else if (!path.contains(next) && next.compareTo(start) > 0) {
+                path.add(next);
+                findCycle(graph, start, next, path, cycles);
+                path.remove(path.size() - 1);
+            }
+        }
     }
 }

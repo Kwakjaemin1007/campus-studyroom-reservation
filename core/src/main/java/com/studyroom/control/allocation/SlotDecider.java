@@ -1,7 +1,7 @@
 package com.studyroom.control.allocation;
 
-import com.studyroom.control.allocation.api.CacheUnavailableException;
-import com.studyroom.control.allocation.api.ISlotStatus;
+import com.studyroom.control.reservation.api.CacheUnavailableException;
+import com.studyroom.control.reservation.api.ISlotAvailability;
 import com.studyroom.control.policy.api.PolicyHandle;
 import com.studyroom.control.reservation.api.IAllocationOutcome;
 import com.studyroom.domain.AllocationDecision;
@@ -18,11 +18,11 @@ import java.util.Map;
  * 즉시 판정(선착순)과 마감 일괄 판정(베팅)이 같은 이 코드를 쓴다. 호출하는 쪽이 슬롯 락을 잡고 부른다.
  */
 final class SlotDecider {
-    private final ISlotStatus slotStatus;
+    private final ISlotAvailability slots;
     private final IAllocationOutcome lifecycle;
 
-    SlotDecider(ISlotStatus slotStatus, IAllocationOutcome lifecycle) {
-        this.slotStatus = slotStatus;
+    SlotDecider(ISlotAvailability slots, IAllocationOutcome lifecycle) {
+        this.slots = slots;
         this.lifecycle = lifecycle;
     }
 
@@ -34,10 +34,7 @@ final class SlotDecider {
             ReservationRequest q = byId.get(d.requestId());
             if (q == null) continue;
             if (d.outcome() == AllocationDecision.Outcome.CONFIRM) {
-                IAllocationOutcome.ConfirmResult r = lifecycle.confirm(q, d, h.version(), h.name());
-                if (r == IAllocationOutcome.ConfirmResult.CONFIRMED || r == IAllocationOutcome.ConfirmResult.SLOT_TAKEN) {
-                    markTakenQuietly(slot);
-                }
+                lifecycle.confirm(q, d, h.version(), h.name()); // 자리 캐시 표시는 예약 구역이 한다
             } else {
                 lifecycle.reject(q, d.reason(), h.version(), h.name());
             }
@@ -47,17 +44,9 @@ final class SlotDecider {
     /** 캐시가 죽었으면 "비어 있다"고 보고 진행한다. 틀렸다면 DB 유니크 제약이 막는다. */
     private boolean isTakenOrUnknown(SlotId slot) {
         try {
-            return slotStatus.isTaken(slot);
+            return slots.isTaken(slot);
         } catch (CacheUnavailableException e) {
             return false;
-        }
-    }
-
-    private void markTakenQuietly(SlotId slot) {
-        try {
-            slotStatus.markTaken(slot);
-        } catch (CacheUnavailableException ignored) {
-            // 캐시는 힌트일 뿐이다.
         }
     }
 }

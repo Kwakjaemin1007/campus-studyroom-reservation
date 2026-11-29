@@ -1,7 +1,7 @@
-package com.studyroom.device.allocation;
+package com.studyroom.device.reservation;
 
-import com.studyroom.control.allocation.api.CacheUnavailableException;
-import com.studyroom.control.allocation.api.ISlotStatus;
+import com.studyroom.control.reservation.api.CacheUnavailableException;
+import com.studyroom.control.reservation.api.ISlotStatus;
 import com.studyroom.domain.SlotId;
 
 import java.util.Collection;

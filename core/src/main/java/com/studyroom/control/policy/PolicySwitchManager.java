@@ -1,7 +1,7 @@
 package com.studyroom.control.policy;
 
 
-import com.studyroom.control.allocation.api.IAllocationGate;
+import com.studyroom.control.policy.api.IAllocationGate;
 import com.studyroom.control.policy.api.IPolicySwitch;
 import com.studyroom.control.policy.api.ISwitchStateStore;
 import com.studyroom.control.policy.api.PolicyHandle;

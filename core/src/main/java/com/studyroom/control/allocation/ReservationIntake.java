@@ -1,9 +1,9 @@
 package com.studyroom.control.allocation;
 
-import com.studyroom.control.allocation.api.CacheUnavailableException;
+import com.studyroom.control.reservation.api.CacheUnavailableException;
 import com.studyroom.control.allocation.api.IAdmissionQueue;
 import com.studyroom.control.allocation.api.IReservationIntake;
-import com.studyroom.control.allocation.api.ISlotStatus;
+import com.studyroom.control.reservation.api.ISlotAvailability;
 import com.studyroom.control.allocation.api.PolicyChangedException;
 import com.studyroom.control.allocation.api.SlotClosedException;
 import com.studyroom.control.allocation.api.SubmitCommand;
@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class ReservationIntake implements IReservationIntake {
     private final IAdmissionQueue queue;
-    private final ISlotStatus slotStatus;
+    private final ISlotAvailability slotStatus;
     private final IReservationQuery reservations;
     private final Clock clock;
     private final int minPartySize;
@@ -51,13 +51,13 @@ public final class ReservationIntake implements IReservationIntake {
      * @param policies     지금 정책. 접수 시점 버전을 신청에 찍고, 입찰을 안 쓰는 정책이면 입찰액을 0으로 정리한다
      * @param policySwitch 전환이 진행 중이면 마감형 신청을 잠시 받지 않는다(보류가 0이 되어야 전환할 수 있으므로)
      */
-    public ReservationIntake(IAdmissionQueue queue, ISlotStatus slotStatus, IReservationQuery reservations, Clock clock,
+    public ReservationIntake(IAdmissionQueue queue, ISlotAvailability slotStatus, IReservationQuery reservations, Clock clock,
                              int minPartySize, IPolicyProvider policies, IPolicySwitch policySwitch) {
         this(queue, slotStatus, reservations, clock, minPartySize, policies, policySwitch, null);
     }
 
     /** @param rules 운영 시간·시험 기간 예약 규칙. null이면 검사하지 않는다 */
-    public ReservationIntake(IAdmissionQueue queue, ISlotStatus slotStatus, IReservationQuery reservations, Clock clock,
+    public ReservationIntake(IAdmissionQueue queue, ISlotAvailability slotStatus, IReservationQuery reservations, Clock clock,
                              int minPartySize, IPolicyProvider policies, IPolicySwitch policySwitch, IBookingRules rules) {
         this.rules = rules;
         this.minPartySize = minPartySize;

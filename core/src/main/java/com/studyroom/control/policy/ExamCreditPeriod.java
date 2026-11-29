@@ -1,4 +1,4 @@
-package com.studyroom.control.credit;
+package com.studyroom.control.policy;
 
 import com.studyroom.control.credit.api.ICreditPeriod;
 import com.studyroom.control.policy.api.ExamPeriod;

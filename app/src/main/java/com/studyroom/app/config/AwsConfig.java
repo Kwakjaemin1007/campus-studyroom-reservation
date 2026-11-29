@@ -6,7 +6,7 @@ import com.studyroom.control.allocation.ReservationIntake;
 import com.studyroom.control.allocation.api.IAdmissionQueue;
 import com.studyroom.control.allocation.api.ISlotLock;
 import com.studyroom.control.credit.CreditLedger;
-import com.studyroom.control.credit.ExamCreditPeriod;
+import com.studyroom.control.policy.ExamCreditPeriod;
 import com.studyroom.control.credit.SemesterCreditPeriod;
 import com.studyroom.control.credit.api.ICreditLedger;
 import com.studyroom.control.member.api.IAuthPort;

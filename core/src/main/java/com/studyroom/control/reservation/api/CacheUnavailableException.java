@@ -1,4 +1,4 @@
-package com.studyroom.control.allocation.api;
+package com.studyroom.control.reservation.api;
 
 public class CacheUnavailableException extends RuntimeException {
     public CacheUnavailableException(String message) {

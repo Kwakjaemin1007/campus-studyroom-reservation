@@ -1,9 +1,9 @@
 package com.studyroom.control.allocation;
 
 import com.studyroom.control.allocation.api.IAdmissionQueue;
-import com.studyroom.control.allocation.api.IAllocationGate;
+import com.studyroom.control.policy.api.IAllocationGate;
 import com.studyroom.control.allocation.api.ISlotLock;
-import com.studyroom.control.allocation.api.ISlotStatus;
+import com.studyroom.control.reservation.api.ISlotAvailability;
 import com.studyroom.control.allocation.api.QueueMessage;
 import com.studyroom.control.credit.api.ICreditPeriod;
 import com.studyroom.control.policy.api.AllocationTiming;
@@ -58,7 +58,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
     private volatile boolean paused;
     private volatile boolean running;
 
-    public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotStatus slotStatus,
+    public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotAvailability slotStatus,
                                IPolicyProvider policies, IAllocationOutcome lifecycle,
                                IReservationQuery reservations, IDelayedMessage delayed, Clock clock,
                                int workers, Duration lockLease, Duration collectWindow) {
@@ -67,7 +67,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
     }
 
     /** @param period 노쇼 패널티를 세는 기간(학기) */
-    public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotStatus slotStatus,
+    public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotAvailability slotStatus,
                                IPolicyProvider policies, IAllocationOutcome lifecycle,
                                IReservationQuery reservations, IDelayedMessage delayed, Clock clock,
                                int workers, Duration lockLease, Duration collectWindow, ICreditPeriod period) {
@@ -76,7 +76,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
     }
 
     /** @param rules 마감형 신청을 언제 판정할지(시험 기간 내일 자리는 운영 종료에 일괄). null이면 collectWindow 뒤 */
-    public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotStatus slotStatus,
+    public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotAvailability slotStatus,
                                IPolicyProvider policies, IAllocationOutcome lifecycle,
                                IReservationQuery reservations, IDelayedMessage delayed, Clock clock,
                                int workers, Duration lockLease, Duration collectWindow, ICreditPeriod period,
