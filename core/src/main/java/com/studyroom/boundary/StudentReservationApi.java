@@ -1,19 +1,19 @@
 package com.studyroom.boundary;
 
+import com.studyroom.control.allocation.api.IReservationIntake;
+import com.studyroom.control.allocation.api.PolicyChangedException;
+import com.studyroom.control.allocation.api.QueueUnavailableException;
+import com.studyroom.control.allocation.api.SlotClosedException;
+import com.studyroom.control.allocation.api.SubmitCommand;
+import com.studyroom.control.member.api.AuthenticationException;
+import com.studyroom.control.member.api.IAuthPort;
+import com.studyroom.control.member.api.StudentDirectoryUnavailableException;
+import com.studyroom.control.policy.api.BookingRuleException;
+import com.studyroom.control.reservation.api.IReservationCommands;
 import com.studyroom.domain.PartyMember;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.studyroom.control.availability.api.IReservationCommands;
-import com.studyroom.control.modifiable.api.AuthenticationException;
-import com.studyroom.control.modifiable.api.IAuthPort;
-import com.studyroom.control.modifiable.api.StudentDirectoryUnavailableException;
-import com.studyroom.control.performance.api.IReservationIntake;
-import com.studyroom.control.performance.api.PolicyChangedException;
-import com.studyroom.control.modifiable.api.BookingRuleException;
-import com.studyroom.control.performance.api.QueueUnavailableException;
-import com.studyroom.control.performance.api.SlotClosedException;
-import com.studyroom.control.performance.api.SubmitCommand;
 import com.studyroom.domain.Identity;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.SlotId;

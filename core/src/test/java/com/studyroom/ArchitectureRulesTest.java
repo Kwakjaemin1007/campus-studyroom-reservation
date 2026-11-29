@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
  *  5. 기억하는 데이터는 Device에만: Control 구현은 업무 데이터를 컬렉션 필드로 들고 있지 않는다
  *  6. 예약 상태 변경은 필요한 역할만: 배정은 IAllocationOutcome, 입실 처리는 IAttendance, 취소는 IReservationCommands.
  *     전체 창구(IReservationLifecycle)는 구현과 조립 코드만 쓴다
+ *  7. 구역은 기능 단위다: Device의 어댑터는 같은 이름 구역의 포트만 구현한다(device.credit → control.credit.api)
  */
 public class ArchitectureRulesTest {
     private static final String BASE = "com.studyroom.";
@@ -135,11 +136,11 @@ public class ArchitectureRulesTest {
         assertTrue("Control이 데이터를 직접 들고 있다(Device 저장소로 옮길 것): " + violations, violations.isEmpty());
     }
 
-    /** 역할 인터페이스마다 쓸 수 있는 패키지. 가용성 구역(구현 쪽)과 조립 코드(com.studyroom)는 모두 쓸 수 있다. */
+    /** 역할 인터페이스마다 쓸 수 있는 패키지. 예약 구역(구현 쪽)과 조립 코드(com.studyroom)는 모두 쓸 수 있다. */
     private static final java.util.Map<String, List<String>> ROLE_USERS = java.util.Map.of(
-            "IAllocationOutcome", List.of("control.performance"),
+            "IAllocationOutcome", List.of("control.allocation"),
             "IAttendance", List.of(),
-            "IReservationCommands", List.of("boundary", "control.modifiable"),
+            "IReservationCommands", List.of("boundary", "control.policy"),
             "IReservationLifecycle", List.of());
 
     private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
@@ -156,7 +157,7 @@ public class ArchitectureRulesTest {
                 Matcher pm = PACKAGE.matcher(src);
                 if (!pm.find()) continue;
                 String pkg = pm.group(1);
-                if (pkg.equals(BASE.substring(0, BASE.length() - 1)) || in(pkg, "control.availability")) continue;
+                if (pkg.equals(BASE.substring(0, BASE.length() - 1)) || in(pkg, "control.reservation")) continue;
                 String code = COMMENT.matcher(src).replaceAll("");
                 for (var role : ROLE_USERS.entrySet()) {
                     if (!Pattern.compile("\\b" + role.getKey() + "\\b").matcher(code).find()) continue;
@@ -169,5 +170,16 @@ public class ArchitectureRulesTest {
         }
         assertTrue("역할 인터페이스를 쓰는 곳을 찾지 못했다", sawRole);
         assertTrue("필요한 역할만 받을 것: " + violations, violations.isEmpty());
+    }
+
+    @Test
+    public void deviceAdaptersServeTheirOwnZone() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Dep d : dependencies()) {
+            if (!in(d.fromPkg(), "device") || !in(d.toPkg(), "control")) continue;
+            String deviceZone = d.fromPkg().substring((BASE + "device.").length()).split("\\.")[0];
+            if (!zoneOf(d.toPkg()).equals(deviceZone)) violations.add(d.toString());
+        }
+        assertTrue("어댑터가 다른 구역의 포트를 본다: " + violations, violations.isEmpty());
     }
 }

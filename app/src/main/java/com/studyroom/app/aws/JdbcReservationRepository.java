@@ -1,8 +1,8 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.availability.api.DuplicateRequestException;
-import com.studyroom.control.availability.api.IReservationRepository;
-import com.studyroom.control.availability.api.SlotAlreadyTakenException;
+import com.studyroom.control.reservation.api.DuplicateRequestException;
+import com.studyroom.control.reservation.api.IReservationRepository;
+import com.studyroom.control.reservation.api.SlotAlreadyTakenException;
 import com.studyroom.domain.NotificationEvent;
 import com.studyroom.domain.OutboxEntry;
 import com.studyroom.domain.PartyMember;

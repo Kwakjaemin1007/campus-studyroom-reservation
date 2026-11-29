@@ -1,10 +1,10 @@
 package com.studyroom;
 
-import com.studyroom.control.modifiable.BookingRules;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.FcfsPolicy;
-import com.studyroom.control.modifiable.api.OperatingHours;
 
+import com.studyroom.control.policy.BookingRules;
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.FcfsPolicy;
+import com.studyroom.control.policy.api.OperatingHours;
 import java.time.Duration;
 
 /**

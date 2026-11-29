@@ -1,12 +1,12 @@
 package com.studyroom.app.config;
 
+import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.reservation.OutboxRelay;
+import com.studyroom.device.reservation.QrCheckInAdapter;
 import com.studyroom.StudyRoomSystem;
 import com.studyroom.boundary.AdminPolicyApi;
 import com.studyroom.boundary.QueryApi;
 import com.studyroom.boundary.StudentReservationApi;
-import com.studyroom.control.availability.OutboxRelay;
-import com.studyroom.control.modifiable.PolicySwitchManager;
-import com.studyroom.device.modifiable.QrCheckInAdapter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

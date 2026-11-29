@@ -1,6 +1,6 @@
 package com.studyroom;
 
-import com.studyroom.control.modifiable.CreditBettingPolicy;
+import com.studyroom.control.policy.CreditBettingPolicy;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;

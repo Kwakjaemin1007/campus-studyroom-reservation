@@ -1,8 +1,8 @@
 package com.studyroom;
 
-import com.studyroom.control.modifiable.CreditLedger;
-import com.studyroom.device.modifiable.InMemoryCreditRepository;
-import com.studyroom.control.modifiable.SemesterCreditPeriod;
+import com.studyroom.control.credit.CreditLedger;
+import com.studyroom.control.credit.SemesterCreditPeriod;
+import com.studyroom.device.credit.InMemoryCreditRepository;
 import com.studyroom.support.MutableClock;
 import org.junit.Test;
 

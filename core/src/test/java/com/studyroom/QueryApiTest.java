@@ -1,10 +1,10 @@
 package com.studyroom;
 
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.api.AllocationTiming;
+import com.studyroom.control.policy.api.SwitchPhase;
 import com.studyroom.boundary.ApiResponse;
 import com.studyroom.boundary.QueryApi;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.api.AllocationTiming;
-import com.studyroom.control.modifiable.api.SwitchPhase;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;
 import com.studyroom.support.MutableClock;

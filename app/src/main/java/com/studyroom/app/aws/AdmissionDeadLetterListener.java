@@ -1,9 +1,9 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.performance.api.IAdmissionQueue;
-import com.studyroom.control.performance.api.IDeadLetterListener;
-import com.studyroom.control.performance.api.QueueMessage;
 
+import com.studyroom.control.allocation.api.IAdmissionQueue;
+import com.studyroom.control.allocation.api.IDeadLetterListener;
+import com.studyroom.control.allocation.api.QueueMessage;
 import java.util.List;
 
 /**

@@ -1,7 +1,7 @@
 package com.studyroom.app.web;
 
-import com.studyroom.control.availability.api.TransitionResult;
-import com.studyroom.device.modifiable.QrCheckInAdapter;
+import com.studyroom.control.reservation.api.TransitionResult;
+import com.studyroom.device.reservation.QrCheckInAdapter;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

@@ -1,7 +1,7 @@
 package com.studyroom;
 
+import com.studyroom.control.reservation.api.IAllocationOutcome.ConfirmResult;
 import com.studyroom.boundary.ApiResponse;
-import com.studyroom.control.availability.api.IAllocationOutcome.ConfirmResult;
 import com.studyroom.domain.AllocationDecision;
 import com.studyroom.domain.ReservationRequest;
 import com.studyroom.domain.ReservationStatus;

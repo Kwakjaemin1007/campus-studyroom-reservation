@@ -1,6 +1,6 @@
 package com.studyroom;
 
-import com.studyroom.control.availability.OutboxPublisher;
+import com.studyroom.control.reservation.OutboxPublisher;
 import com.studyroom.domain.NotificationEvent;
 import com.studyroom.domain.ReservationStatus;
 import org.junit.Test;

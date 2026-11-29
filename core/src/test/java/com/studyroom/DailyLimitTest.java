@@ -1,9 +1,9 @@
 package com.studyroom;
 
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.FcfsPolicy;
+import com.studyroom.control.policy.api.OperatingHours;
 import com.studyroom.boundary.QueryApi;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.FcfsPolicy;
-import com.studyroom.control.modifiable.api.OperatingHours;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;
 import com.studyroom.support.MutableClock;
