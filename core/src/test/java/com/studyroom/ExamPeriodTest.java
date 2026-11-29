@@ -1,12 +1,12 @@
 package com.studyroom;
 
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.FcfsPolicy;
+import com.studyroom.control.policy.api.BookingRuleException;
+import com.studyroom.control.policy.api.IExamCalendar;
 import com.studyroom.boundary.AdminPolicyApi;
 import com.studyroom.boundary.ApiResponse;
 import com.studyroom.boundary.QueryApi;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.FcfsPolicy;
-import com.studyroom.control.modifiable.api.BookingRuleException;
-import com.studyroom.control.modifiable.api.IExamCalendar;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;

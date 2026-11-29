@@ -1,13 +1,13 @@
 package com.studyroom;
 
+import com.studyroom.control.allocation.AllocationProcessor;
+import com.studyroom.control.allocation.api.PolicyChangedException;
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.FcfsPolicy;
+import com.studyroom.control.policy.api.PolicyLease;
+import com.studyroom.control.policy.api.SwitchPhase;
+import com.studyroom.control.policy.api.SwitchStatus;
 import com.studyroom.boundary.ApiResponse;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.performance.AllocationProcessor;
-import com.studyroom.control.modifiable.FcfsPolicy;
-import com.studyroom.control.modifiable.api.PolicyLease;
-import com.studyroom.control.modifiable.api.SwitchPhase;
-import com.studyroom.control.modifiable.api.SwitchStatus;
-import com.studyroom.control.performance.api.PolicyChangedException;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.Ticket;

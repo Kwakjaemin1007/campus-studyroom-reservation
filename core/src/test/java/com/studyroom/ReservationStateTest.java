@@ -1,7 +1,7 @@
 package com.studyroom;
 
-import com.studyroom.control.availability.ReservationState;
-import com.studyroom.control.availability.api.IReservationLifecycle.TransitionResult;
+import com.studyroom.control.reservation.ReservationState;
+import com.studyroom.control.reservation.api.TransitionResult;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;
 import org.junit.Test;

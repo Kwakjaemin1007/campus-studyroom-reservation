@@ -1,41 +1,41 @@
 package com.studyroom;
 
+import com.studyroom.control.allocation.AllocationProcessor;
+import com.studyroom.control.allocation.DeadLetterHandler;
+import com.studyroom.control.allocation.ReservationIntake;
+import com.studyroom.control.credit.CreditLedger;
+import com.studyroom.control.policy.ExamCreditPeriod;
+import com.studyroom.control.credit.SemesterCreditPeriod;
+import com.studyroom.control.policy.BookingRules;
+import com.studyroom.control.policy.ExamCalendar;
+import com.studyroom.control.policy.PolicyCatalog;
+import com.studyroom.control.policy.PolicyRegistry;
+import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.policy.api.IAllocationPolicy;
+import com.studyroom.control.reservation.CheckInService;
+import com.studyroom.control.reservation.NoShowTimeoutHandler;
+import com.studyroom.control.reservation.OutboxPublisher;
+import com.studyroom.control.reservation.OutboxRelay;
+import com.studyroom.control.reservation.ReservationLifecycle;
+import com.studyroom.control.reservation.ReservationQueryService;
+import com.studyroom.control.reservation.SessionEndHandler;
+import com.studyroom.control.reservation.api.INotifier;
+import com.studyroom.device.allocation.InMemoryAdmissionQueue;
+import com.studyroom.device.allocation.InMemorySlotLock;
+import com.studyroom.device.reservation.InMemorySlotStatusCache;
+import com.studyroom.device.credit.InMemoryCreditRepository;
+import com.studyroom.device.member.StubSsoAuthAdapter;
+import com.studyroom.device.policy.InMemoryActivePolicyStore;
+import com.studyroom.device.policy.InMemoryExamPeriodStore;
+import com.studyroom.device.policy.InMemorySwitchStateStore;
+import com.studyroom.device.timer.InMemoryDelayedMessageScheduler;
+import com.studyroom.device.reservation.InMemoryReservationRepository;
+import com.studyroom.device.reservation.QrCheckInAdapter;
+import com.studyroom.device.reservation.RecordingNotificationAdapter;
 import com.studyroom.boundary.AdminPolicyApi;
 import com.studyroom.boundary.QueryApi;
 import com.studyroom.boundary.RateLimiter;
 import com.studyroom.boundary.StudentReservationApi;
-import com.studyroom.control.availability.CheckInService;
-import com.studyroom.control.availability.NoShowTimeoutHandler;
-import com.studyroom.control.availability.SessionEndHandler;
-import com.studyroom.control.availability.OutboxPublisher;
-import com.studyroom.control.availability.OutboxRelay;
-import com.studyroom.control.availability.ReservationLifecycle;
-import com.studyroom.control.availability.ReservationQueryService;
-import com.studyroom.control.modifiable.BookingRules;
-import com.studyroom.control.modifiable.CreditLedger;
-import com.studyroom.control.modifiable.ExamCalendar;
-import com.studyroom.control.modifiable.ExamCreditPeriod;
-import com.studyroom.control.modifiable.PolicyCatalog;
-import com.studyroom.control.modifiable.SemesterCreditPeriod;
-import com.studyroom.control.modifiable.api.IAllocationPolicy;
-import com.studyroom.control.modifiable.api.INotifier;
-import com.studyroom.control.modifiable.PolicyRegistry;
-import com.studyroom.control.modifiable.PolicySwitchManager;
-import com.studyroom.control.performance.AllocationProcessor;
-import com.studyroom.control.performance.DeadLetterHandler;
-import com.studyroom.control.performance.ReservationIntake;
-import com.studyroom.device.availability.InMemoryDelayedMessageScheduler;
-import com.studyroom.device.availability.InMemoryReservationRepository;
-import com.studyroom.device.modifiable.InMemoryActivePolicyStore;
-import com.studyroom.device.modifiable.InMemoryExamPeriodStore;
-import com.studyroom.device.modifiable.InMemoryCreditRepository;
-import com.studyroom.device.modifiable.InMemorySwitchStateStore;
-import com.studyroom.device.modifiable.QrCheckInAdapter;
-import com.studyroom.device.modifiable.RecordingNotificationAdapter;
-import com.studyroom.device.modifiable.StubSsoAuthAdapter;
-import com.studyroom.device.performance.InMemoryAdmissionQueue;
-import com.studyroom.device.performance.InMemorySlotLock;
-import com.studyroom.device.performance.InMemorySlotStatusCache;
 import com.studyroom.domain.DelayedMessage;
 
 import java.time.Clock;
@@ -127,7 +127,7 @@ public final class StudyRoomSystem implements AutoCloseable {
         policySwitch = new PolicySwitchManager(policyRegistry, processor, switchState,
                 this::collectionOpen, clock, config.switchIdleWait(), config.switchLease(),
                 config.collectWindow().plus(config.switchLease()));
-        intake = new ReservationIntake(queue, slotCache, lifecycle, clock, config.minPartySize(), policyRegistry, policySwitch,
+        intake = new ReservationIntake(queue, slotCache, reservationQuery, clock, config.minPartySize(), policyRegistry, policySwitch,
                 bookingRules);
         examCalendar = new ExamCalendar(policyRegistry, examStore, reservationQuery, lifecycle, clock, config.switchLease());
 

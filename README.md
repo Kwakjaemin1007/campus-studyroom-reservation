@@ -81,20 +81,29 @@ curl localhost:8080/queue -H 'Authorization: Bearer user:202412345'
 core/src/main/java/com/studyroom
 ├── boundary/                      창구: StudentReservationApi, AdminPolicyApi, QueryApi(조회 전용), RateLimiter
 ├── control/
-│   ├── performance/               [성능 · 이건희] ReservationIntake, AllocationProcessor
+│   ├── allocation/                [접수·배정 · 성능 · 이건희] ReservationIntake, AllocationProcessor
 │   │                              (+ PartyGuard, SlotDecider, CloseTimeAllocator)
-│   │   └── api/                   IReservationIntake, IAdmissionQueue, ISlotLock, ISlotStatus, IAllocationGate
-│   ├── modifiable/                [변경 용이성 · 곽재민] 정책 2종, PolicyRegistry, PolicySwitchManager, CreditLedger
-│   │   └── api/                   IAllocationPolicy, IPolicyProvider, IPolicySwitch, ICreditLedger, ICreditRepository,
-│   │                              IAuthPort, INotifier, ICheckInDevice
-│   └── availability/              [가용성 · 안서준] ReservationLifecycle, ReservationState, CheckInService,
-│       │                          NoShowTimeoutHandler, OutboxRelay, ReservationQueryService(조회 전용)
-│       └── api/                   IReservationLifecycle, IReservationQuery, ICheckIn, INoShowListener,
-│                                  IReservationRepository, IDelayedMessage
-├── device/
-│   ├── performance/               메모리 큐(SQS FIFO 흉내), 슬롯 락, 슬롯 캐시
-│   ├── modifiable/                SSO·알림·QR Adapter, 전환 상태 저장소
-│   └── availability/              메모리 저장소(RDS 흉내), 지연 메시지(EventBridge Scheduler 흉내)
+│   │   └── api/                   IReservationIntake, IAdmissionQueue, ISlotLock, IDeadLetterListener
+│   ├── policy/                    [정책·규칙 · 변경 용이성 · 곽재민] 정책 2종, PolicyRegistry, PolicySwitchManager,
+│   │   │                          ExamCalendar, BookingRules, ExamCreditPeriod
+│   │   └── api/                   IAllocationPolicy, IPolicyProvider, IPolicySwitch, IExamCalendar, IBookingRules,
+│   │                              IAllocationGate
+│   ├── reservation/               [예약 상태·입실·알림 · 가용성 · 안서준] ReservationLifecycle, ReservationState,
+│   │   │                          CheckInService, NoShowTimeoutHandler, OutboxRelay, ReservationQueryService(조회 전용)
+│   │   └── api/                   IAllocationOutcome, IAttendance, IReservationCommands, IReservationQuery, ICheckIn,
+│   │                              INoShowListener, INotifier, ICheckInDevice, ISlotAvailability, ISlotStatus,
+│   │                              IReservationRepository
+│   ├── credit/                    [크레딧 장부] CreditLedger, SemesterCreditPeriod
+│   │   └── api/                   ICreditLedger, ICreditPeriod, ICreditRepository
+│   ├── member/api/                [재학생 인증] IAuthPort
+│   └── timer/api/                 [지연 알람] IDelayedMessage (배정·예약이 함께 쓴다)
+├── device/                        어댑터는 같은 이름 구역의 api만 구현한다
+│   ├── allocation/                메모리 큐(SQS FIFO 흉내), 슬롯 락
+│   ├── policy/                    정책·전환 상태·시험 기간 저장소
+│   ├── reservation/               메모리 저장소(RDS 흉내), 슬롯 캐시, 알림·QR Adapter
+│   ├── credit/                    크레딧 저장소
+│   ├── member/                    SSO Adapter
+│   └── timer/                     지연 메시지(EventBridge Scheduler 흉내)
 ├── domain/                        Reservation, SlotId, Ticket 등 공용 값
 ├── demo/QasDemo.java              QAS 시나리오 실행기
 └── StudyRoomSystem.java           조립 루트 (메모리 Device로 시스템 전체를 띄운다)
@@ -114,13 +123,13 @@ core/src/main/java/com/studyroom
 | Strategy (배정 정책) | `IAllocationPolicy` ← `FcfsPolicy`, `CreditBettingPolicy` |
 | Registry + Feature Toggle | `PolicyRegistry`, `PolicySwitchManager` (ACTIVE → SWITCH_REQUESTED → DRAINING → ACTIVE) |
 | State (예약 라이프사이클) | `ReservationState` (Requested, Confirmed, CheckedIn, Terminal) + `ReservationLifecycle` |
-| Adapter (외부 3종) | `IAuthPort`, `INotifier`, `ICheckInDevice` ← `device/modifiable/*Adapter` |
+| Adapter (외부 3종) | `IAuthPort`, `INotifier`, `ICheckInDevice` ← `device/member/StubSsoAuthAdapter`, `device/reservation/*Adapter` |
 | 비동기 접수 (202 + 티켓) | `ReservationIntake.submit` |
 | 큐 + 분산 락 + 유니크 제약 | `IAdmissionQueue` → `ISlotLock` → `IReservationRepository` |
 | 예약별 1회성 지연 메시지 | `IDelayedMessage`, `NoShowTimeoutHandler` |
 | 멱등 수신 (조건부 UPDATE) | `IReservationRepository.updateStatusIf(id, from, to, …)` |
 | Outbox | `OutboxEntry`, `OutboxPublisher`, `OutboxRelay` |
-| Graceful degradation (Redis 장애) | `CacheUnavailableException`을 잡는 `ReservationIntake`, `AllocationProcessor` |
+| Graceful degradation (Redis 장애) | `CacheUnavailableException`을 잡는 `ReservationIntake`(조기 거절), `SlotDecider`(마감 확인), `ReservationLifecycle`(자리 표시) |
 
 ## QAS 확인 결과
 

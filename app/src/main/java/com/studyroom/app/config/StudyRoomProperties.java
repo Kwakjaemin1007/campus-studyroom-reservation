@@ -1,7 +1,7 @@
 package com.studyroom.app.config;
 
+import com.studyroom.control.policy.CreditBettingPolicy;
 import com.studyroom.SystemConfig;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;

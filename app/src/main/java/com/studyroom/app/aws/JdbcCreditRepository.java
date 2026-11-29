@@ -1,7 +1,7 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.modifiable.api.CreditHold;
-import com.studyroom.control.modifiable.api.ICreditRepository;
+import com.studyroom.control.credit.api.CreditHold;
+import com.studyroom.control.credit.api.ICreditRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;

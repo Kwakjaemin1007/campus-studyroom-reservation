@@ -1,10 +1,10 @@
 package com.studyroom.app.aws;
 
+import com.studyroom.control.allocation.api.IAdmissionQueue;
+import com.studyroom.control.allocation.api.QueueMessage;
+import com.studyroom.control.allocation.api.QueueUnavailableException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.studyroom.control.performance.api.IAdmissionQueue;
-import com.studyroom.control.performance.api.QueueMessage;
-import com.studyroom.control.performance.api.QueueUnavailableException;
 import com.studyroom.domain.ReservationRequest;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.sqs.SqsClient;

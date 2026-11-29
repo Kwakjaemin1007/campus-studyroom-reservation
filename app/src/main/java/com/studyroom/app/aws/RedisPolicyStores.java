@@ -1,12 +1,12 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.modifiable.api.ActivePolicy;
-import com.studyroom.control.modifiable.api.ExamPeriod;
-import com.studyroom.control.modifiable.api.IExamPeriodStore;
-import com.studyroom.control.modifiable.api.IActivePolicyStore;
-import com.studyroom.control.modifiable.api.ISwitchStateStore;
-import com.studyroom.control.modifiable.api.SwitchPhase;
-import com.studyroom.control.modifiable.api.SwitchStatus;
+import com.studyroom.control.policy.api.ActivePolicy;
+import com.studyroom.control.policy.api.ExamPeriod;
+import com.studyroom.control.policy.api.IActivePolicyStore;
+import com.studyroom.control.policy.api.IExamPeriodStore;
+import com.studyroom.control.policy.api.ISwitchStateStore;
+import com.studyroom.control.policy.api.SwitchPhase;
+import com.studyroom.control.policy.api.SwitchStatus;
 import org.redisson.api.RBucket;
 import org.redisson.api.RMap;
 import org.redisson.api.RedissonClient;

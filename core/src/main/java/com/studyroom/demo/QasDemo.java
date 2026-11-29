@@ -1,12 +1,12 @@
 package com.studyroom.demo;
 
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.api.SwitchStatus;
 import com.studyroom.domain.PartyMember;
 
 import com.studyroom.StudyRoomSystem;
 import com.studyroom.SystemConfig;
 import com.studyroom.boundary.ApiResponse;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.api.SwitchStatus;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;

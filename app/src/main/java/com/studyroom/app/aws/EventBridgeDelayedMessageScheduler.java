@@ -1,8 +1,8 @@
 package com.studyroom.app.aws;
 
+import com.studyroom.control.timer.api.IDelayedMessage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.studyroom.control.availability.api.IDelayedMessage;
 import com.studyroom.domain.DelayedMessage;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.scheduler.model.ActionAfterCompletion;

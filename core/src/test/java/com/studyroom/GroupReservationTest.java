@@ -1,13 +1,13 @@
 package com.studyroom;
 
+import com.studyroom.control.allocation.AllocationProcessor;
+import com.studyroom.control.credit.CreditLedger;
+import com.studyroom.control.credit.api.ICreditPeriod;
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.device.credit.InMemoryCreditRepository;
+import com.studyroom.device.reservation.RecordingNotificationAdapter;
 import com.studyroom.boundary.ApiResponse;
 import com.studyroom.boundary.QueryApi;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.CreditLedger;
-import com.studyroom.control.modifiable.api.ICreditPeriod;
-import com.studyroom.control.performance.AllocationProcessor;
-import com.studyroom.device.modifiable.InMemoryCreditRepository;
-import com.studyroom.device.modifiable.RecordingNotificationAdapter;
 import com.studyroom.domain.NotificationEvent;
 import com.studyroom.domain.PartyMember;
 import com.studyroom.domain.Reservation;

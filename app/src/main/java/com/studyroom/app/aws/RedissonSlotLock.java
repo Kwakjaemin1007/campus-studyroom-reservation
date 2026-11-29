@@ -1,6 +1,6 @@
 package com.studyroom.app.aws;
 
-import com.studyroom.control.performance.api.ISlotLock;
+import com.studyroom.control.allocation.api.ISlotLock;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.redisson.client.RedisException;

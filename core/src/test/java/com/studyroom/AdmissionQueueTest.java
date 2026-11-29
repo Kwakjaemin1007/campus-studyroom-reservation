@@ -1,7 +1,7 @@
 package com.studyroom;
 
-import com.studyroom.control.performance.api.QueueMessage;
-import com.studyroom.device.performance.InMemoryAdmissionQueue;
+import com.studyroom.control.allocation.api.QueueMessage;
+import com.studyroom.device.allocation.InMemoryAdmissionQueue;
 import com.studyroom.domain.ReservationRequest;
 import com.studyroom.domain.SlotId;
 import com.studyroom.support.MutableClock;

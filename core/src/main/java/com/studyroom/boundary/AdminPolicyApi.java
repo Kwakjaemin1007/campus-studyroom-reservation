@@ -1,15 +1,15 @@
 package com.studyroom.boundary;
 
-import com.studyroom.control.modifiable.api.AuthenticationException;
-import com.studyroom.control.modifiable.api.ExamPeriod;
-import com.studyroom.control.modifiable.api.IAuthPort;
-import com.studyroom.control.modifiable.api.IExamCalendar;
-import com.studyroom.control.modifiable.api.IPolicyProvider;
-import com.studyroom.control.modifiable.api.IPolicySwitch;
-import com.studyroom.control.modifiable.api.PolicyHandle;
-import com.studyroom.control.modifiable.api.SwitchConflictException;
-import com.studyroom.control.modifiable.api.SwitchStatus;
-import com.studyroom.control.modifiable.api.UnknownPolicyException;
+import com.studyroom.control.member.api.AuthenticationException;
+import com.studyroom.control.member.api.IAuthPort;
+import com.studyroom.control.policy.api.ExamPeriod;
+import com.studyroom.control.policy.api.IExamCalendar;
+import com.studyroom.control.policy.api.IPolicyProvider;
+import com.studyroom.control.policy.api.IPolicySwitch;
+import com.studyroom.control.policy.api.PolicyHandle;
+import com.studyroom.control.policy.api.SwitchConflictException;
+import com.studyroom.control.policy.api.SwitchStatus;
+import com.studyroom.control.policy.api.UnknownPolicyException;
 import com.studyroom.domain.Identity;
 
 import java.time.LocalDate;

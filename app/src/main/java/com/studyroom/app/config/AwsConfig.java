@@ -1,5 +1,34 @@
 package com.studyroom.app.config;
 
+import com.studyroom.control.allocation.AllocationProcessor;
+import com.studyroom.control.allocation.DeadLetterHandler;
+import com.studyroom.control.allocation.ReservationIntake;
+import com.studyroom.control.allocation.api.IAdmissionQueue;
+import com.studyroom.control.allocation.api.ISlotLock;
+import com.studyroom.control.credit.CreditLedger;
+import com.studyroom.control.policy.ExamCreditPeriod;
+import com.studyroom.control.credit.SemesterCreditPeriod;
+import com.studyroom.control.credit.api.ICreditLedger;
+import com.studyroom.control.member.api.IAuthPort;
+import com.studyroom.control.policy.BookingRules;
+import com.studyroom.control.policy.ExamCalendar;
+import com.studyroom.control.policy.PolicyCatalog;
+import com.studyroom.control.policy.PolicyRegistry;
+import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.policy.api.IAllocationPolicy;
+import com.studyroom.control.policy.api.IExamPeriodStore;
+import com.studyroom.control.reservation.CheckInService;
+import com.studyroom.control.reservation.NoShowTimeoutHandler;
+import com.studyroom.control.reservation.OutboxPublisher;
+import com.studyroom.control.reservation.OutboxRelay;
+import com.studyroom.control.reservation.ReservationLifecycle;
+import com.studyroom.control.reservation.ReservationQueryService;
+import com.studyroom.control.reservation.SessionEndHandler;
+import com.studyroom.control.timer.api.IDelayedMessage;
+import com.studyroom.control.reservation.api.INotifier;
+import com.studyroom.device.member.StubSsoAuthAdapter;
+import com.studyroom.device.reservation.QrCheckInAdapter;
+import com.studyroom.device.reservation.RecordingNotificationAdapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyroom.SystemConfig;
 import com.studyroom.app.aws.AdmissionDeadLetterListener;
@@ -16,35 +45,6 @@ import com.studyroom.boundary.AdminPolicyApi;
 import com.studyroom.boundary.QueryApi;
 import com.studyroom.boundary.RateLimiter;
 import com.studyroom.boundary.StudentReservationApi;
-import com.studyroom.control.availability.CheckInService;
-import com.studyroom.control.availability.NoShowTimeoutHandler;
-import com.studyroom.control.availability.SessionEndHandler;
-import com.studyroom.control.availability.OutboxPublisher;
-import com.studyroom.control.availability.OutboxRelay;
-import com.studyroom.control.availability.ReservationLifecycle;
-import com.studyroom.control.availability.ReservationQueryService;
-import com.studyroom.control.availability.api.IDelayedMessage;
-import com.studyroom.control.modifiable.BookingRules;
-import com.studyroom.control.modifiable.CreditLedger;
-import com.studyroom.control.modifiable.ExamCalendar;
-import com.studyroom.control.modifiable.ExamCreditPeriod;
-import com.studyroom.control.modifiable.PolicyCatalog;
-import com.studyroom.control.modifiable.PolicyRegistry;
-import com.studyroom.control.modifiable.PolicySwitchManager;
-import com.studyroom.control.modifiable.SemesterCreditPeriod;
-import com.studyroom.control.modifiable.api.IAllocationPolicy;
-import com.studyroom.control.modifiable.api.IAuthPort;
-import com.studyroom.control.modifiable.api.ICreditLedger;
-import com.studyroom.control.modifiable.api.IExamPeriodStore;
-import com.studyroom.control.modifiable.api.INotifier;
-import com.studyroom.control.performance.AllocationProcessor;
-import com.studyroom.control.performance.DeadLetterHandler;
-import com.studyroom.control.performance.ReservationIntake;
-import com.studyroom.control.performance.api.IAdmissionQueue;
-import com.studyroom.control.performance.api.ISlotLock;
-import com.studyroom.device.modifiable.QrCheckInAdapter;
-import com.studyroom.device.modifiable.RecordingNotificationAdapter;
-import com.studyroom.device.modifiable.StubSsoAuthAdapter;
 import com.studyroom.domain.DelayedMessage;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
@@ -234,9 +234,9 @@ public class AwsConfig {
 
     @Bean
     ReservationIntake reservationIntake(IAdmissionQueue queue, RedisSlotStatusCache slotStatus,
-                                        ReservationLifecycle lifecycle, Clock clock, SystemConfig config,
+                                        JdbcReservationRepository repository, Clock clock, SystemConfig config,
                                         PolicyRegistry policies, PolicySwitchManager policySwitch, BookingRules rules) {
-        return new ReservationIntake(queue, slotStatus, lifecycle, clock, config.minPartySize(), policies, policySwitch, rules);
+        return new ReservationIntake(queue, slotStatus, new ReservationQueryService(repository), clock, config.minPartySize(), policies, policySwitch, rules);
     }
 
     @Bean(initMethod = "start", destroyMethod = "close")

@@ -1,7 +1,7 @@
 package com.studyroom.app.config;
 
-import com.studyroom.control.availability.OutboxRelay;
-import com.studyroom.control.modifiable.PolicySwitchManager;
+import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.reservation.OutboxRelay;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 

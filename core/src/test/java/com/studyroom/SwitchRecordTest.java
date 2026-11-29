@@ -1,8 +1,8 @@
 package com.studyroom;
 
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.control.policy.api.SwitchStatus;
 import com.studyroom.boundary.ApiResponse;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.modifiable.api.SwitchStatus;
 import org.junit.Test;
 
 import java.time.Clock;

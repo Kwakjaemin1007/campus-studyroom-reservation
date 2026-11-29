@@ -1,7 +1,7 @@
 package com.studyroom;
 
-import com.studyroom.control.availability.OutboxPublisher;
-import com.studyroom.control.availability.api.IReservationLifecycle.TransitionResult;
+import com.studyroom.control.reservation.OutboxPublisher;
+import com.studyroom.control.reservation.api.TransitionResult;
 import com.studyroom.domain.NotificationEvent;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.ReservationStatus;

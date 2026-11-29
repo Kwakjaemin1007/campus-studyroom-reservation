@@ -1,11 +1,11 @@
 package com.studyroom;
 
+import com.studyroom.control.allocation.DeadLetterHandler;
+import com.studyroom.control.allocation.api.QueueMessage;
+import com.studyroom.control.policy.CreditBettingPolicy;
+import com.studyroom.device.allocation.InMemoryAdmissionQueue;
+import com.studyroom.device.timer.InMemoryDelayedMessageScheduler;
 import com.studyroom.boundary.ApiResponse;
-import com.studyroom.control.modifiable.CreditBettingPolicy;
-import com.studyroom.control.performance.DeadLetterHandler;
-import com.studyroom.control.performance.api.QueueMessage;
-import com.studyroom.device.availability.InMemoryDelayedMessageScheduler;
-import com.studyroom.device.performance.InMemoryAdmissionQueue;
 import com.studyroom.domain.DelayedMessage;
 import com.studyroom.domain.NotificationEvent;
 import com.studyroom.domain.Reservation;
