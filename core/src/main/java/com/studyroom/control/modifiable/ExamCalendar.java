@@ -1,6 +1,7 @@
 package com.studyroom.control.modifiable;
 
-import com.studyroom.control.availability.api.IReservationLifecycle;
+import com.studyroom.control.availability.api.IReservationCommands;
+import com.studyroom.control.availability.api.TransitionResult;
 import com.studyroom.control.availability.api.IReservationQuery;
 import com.studyroom.control.modifiable.api.ExamPeriod;
 import com.studyroom.control.modifiable.api.IExamCalendar;
@@ -34,12 +35,12 @@ public final class ExamCalendar implements IExamCalendar {
     private final PolicyRegistry registry;
     private final IExamPeriodStore store;
     private final IReservationQuery reservations;
-    private final IReservationLifecycle lifecycle;
+    private final IReservationCommands lifecycle;
     private final Clock clock;
     private final Duration lockWait;
 
     public ExamCalendar(PolicyRegistry registry, IExamPeriodStore store, IReservationQuery reservations,
-                        IReservationLifecycle lifecycle, Clock clock, Duration lockWait) {
+                        IReservationCommands lifecycle, Clock clock, Duration lockWait) {
         this.registry = registry;
         this.store = store;
         this.reservations = reservations;
@@ -69,7 +70,7 @@ public final class ExamCalendar implements IExamCalendar {
         int canceled = 0;
         for (Reservation r : taken) {
             if (lifecycle.cancel(r.id(), CANCEL_REASON, CANCEL_MESSAGE)
-                    == IReservationLifecycle.TransitionResult.APPLIED) {
+                    == TransitionResult.APPLIED) {
                 canceled++;
             }
         }

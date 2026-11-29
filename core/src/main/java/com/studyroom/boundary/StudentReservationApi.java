@@ -4,7 +4,7 @@ import com.studyroom.domain.PartyMember;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.studyroom.control.availability.api.IReservationLifecycle;
+import com.studyroom.control.availability.api.IReservationCommands;
 import com.studyroom.control.modifiable.api.AuthenticationException;
 import com.studyroom.control.modifiable.api.IAuthPort;
 import com.studyroom.control.modifiable.api.StudentDirectoryUnavailableException;
@@ -32,10 +32,10 @@ public final class StudentReservationApi {
     private final IAuthPort auth;
     private final RateLimiter rateLimiter;
     private final IReservationIntake intake;
-    private final IReservationLifecycle lifecycle;
+    private final IReservationCommands lifecycle;
 
     public StudentReservationApi(IAuthPort auth, RateLimiter rateLimiter,
-                                 IReservationIntake intake, IReservationLifecycle lifecycle) {
+                                 IReservationIntake intake, IReservationCommands lifecycle) {
         this.auth = auth;
         this.rateLimiter = rateLimiter;
         this.intake = intake;

@@ -234,9 +234,9 @@ public class AwsConfig {
 
     @Bean
     ReservationIntake reservationIntake(IAdmissionQueue queue, RedisSlotStatusCache slotStatus,
-                                        ReservationLifecycle lifecycle, Clock clock, SystemConfig config,
+                                        JdbcReservationRepository repository, Clock clock, SystemConfig config,
                                         PolicyRegistry policies, PolicySwitchManager policySwitch, BookingRules rules) {
-        return new ReservationIntake(queue, slotStatus, lifecycle, clock, config.minPartySize(), policies, policySwitch, rules);
+        return new ReservationIntake(queue, slotStatus, new ReservationQueryService(repository), clock, config.minPartySize(), policies, policySwitch, rules);
     }
 
     @Bean(initMethod = "start", destroyMethod = "close")

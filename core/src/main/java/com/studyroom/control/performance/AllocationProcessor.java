@@ -1,7 +1,7 @@
 package com.studyroom.control.performance;
 
 import com.studyroom.control.availability.api.IDelayedMessage;
-import com.studyroom.control.availability.api.IReservationLifecycle;
+import com.studyroom.control.availability.api.IAllocationOutcome;
 import com.studyroom.control.availability.api.IReservationQuery;
 import com.studyroom.control.modifiable.api.AllocationTiming;
 import com.studyroom.control.modifiable.api.IBookingRules;
@@ -41,7 +41,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
     private final IAdmissionQueue queue;
     private final ISlotLock slotLock;
     private final IPolicyProvider policies;
-    private final IReservationLifecycle lifecycle;
+    private final IAllocationOutcome lifecycle;
     private final PartyGuard party;
     private final SlotDecider decider;
     private final CloseTimeAllocator closeTime;
@@ -55,7 +55,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
     private volatile boolean running;
 
     public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotStatus slotStatus,
-                               IPolicyProvider policies, IReservationLifecycle lifecycle,
+                               IPolicyProvider policies, IAllocationOutcome lifecycle,
                                IReservationQuery reservations, IDelayedMessage delayed, Clock clock,
                                int workers, Duration lockLease, Duration collectWindow) {
         this(queue, slotLock, slotStatus, policies, lifecycle, reservations, delayed, clock, workers, lockLease, collectWindow,
@@ -64,7 +64,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
 
     /** @param period 노쇼 패널티를 세는 기간(학기) */
     public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotStatus slotStatus,
-                               IPolicyProvider policies, IReservationLifecycle lifecycle,
+                               IPolicyProvider policies, IAllocationOutcome lifecycle,
                                IReservationQuery reservations, IDelayedMessage delayed, Clock clock,
                                int workers, Duration lockLease, Duration collectWindow, ICreditPeriod period) {
         this(queue, slotLock, slotStatus, policies, lifecycle, reservations, delayed, clock, workers, lockLease, collectWindow,
@@ -73,7 +73,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
 
     /** @param rules 마감형 신청을 언제 판정할지(시험 기간 내일 자리는 운영 종료에 일괄). null이면 collectWindow 뒤 */
     public AllocationProcessor(IAdmissionQueue queue, ISlotLock slotLock, ISlotStatus slotStatus,
-                               IPolicyProvider policies, IReservationLifecycle lifecycle,
+                               IPolicyProvider policies, IAllocationOutcome lifecycle,
                                IReservationQuery reservations, IDelayedMessage delayed, Clock clock,
                                int workers, Duration lockLease, Duration collectWindow, ICreditPeriod period,
                                IBookingRules rules) {
@@ -83,7 +83,7 @@ public final class AllocationProcessor implements IAllocationGate, AutoCloseable
         this.lifecycle = lifecycle;
         this.workers = workers;
         this.lockLease = lockLease;
-        this.party = new PartyGuard(slotLock, lifecycle, reservations, lockLease, rules, clock);
+        this.party = new PartyGuard(slotLock, reservations, lockLease, rules, clock);
         this.decider = new SlotDecider(slotStatus, lifecycle);
         this.closeTime = new CloseTimeAllocator(slotLock, policies, lifecycle, delayed, decider, clock, lockLease, collectWindow,
                 reservations, period, rules);

@@ -21,6 +21,8 @@ import static org.junit.Assert.assertTrue;
  *  3. 인터페이스(api) 패키지는 다른 것에 기대지 않는다: domain과 자기 api만 본다
  *  4. Boundary는 Control의 api만 본다 (Device를 직접 보지 않는다)
  *  5. 기억하는 데이터는 Device에만: Control 구현은 업무 데이터를 컬렉션 필드로 들고 있지 않는다
+ *  6. 예약 상태 변경은 필요한 역할만: 배정은 IAllocationOutcome, 입실 처리는 IAttendance, 취소는 IReservationCommands.
+ *     전체 창구(IReservationLifecycle)는 구현과 조립 코드만 쓴다
  */
 public class ArchitectureRulesTest {
     private static final String BASE = "com.studyroom.";
@@ -131,5 +133,41 @@ public class ArchitectureRulesTest {
             }
         }
         assertTrue("Control이 데이터를 직접 들고 있다(Device 저장소로 옮길 것): " + violations, violations.isEmpty());
+    }
+
+    /** 역할 인터페이스마다 쓸 수 있는 패키지. 가용성 구역(구현 쪽)과 조립 코드(com.studyroom)는 모두 쓸 수 있다. */
+    private static final java.util.Map<String, List<String>> ROLE_USERS = java.util.Map.of(
+            "IAllocationOutcome", List.of("control.performance"),
+            "IAttendance", List.of(),
+            "IReservationCommands", List.of("boundary", "control.modifiable"),
+            "IReservationLifecycle", List.of());
+
+    private static final Pattern COMMENT = Pattern.compile("/\\*.*?\\*/|//[^\\n]*", Pattern.DOTALL);
+
+    @Test
+    public void reservationStateIsChangedOnlyThroughTheNeededRole() throws IOException {
+        Path root = Stream.of("src/main/java", "core/src/main/java").map(Path::of)
+                .filter(Files::isDirectory).findFirst().orElseThrow();
+        List<String> violations = new ArrayList<>();
+        boolean sawRole = false;
+        try (Stream<Path> files = Files.walk(root)) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                String src = Files.readString(f);
+                Matcher pm = PACKAGE.matcher(src);
+                if (!pm.find()) continue;
+                String pkg = pm.group(1);
+                if (pkg.equals(BASE.substring(0, BASE.length() - 1)) || in(pkg, "control.availability")) continue;
+                String code = COMMENT.matcher(src).replaceAll("");
+                for (var role : ROLE_USERS.entrySet()) {
+                    if (!Pattern.compile("\\b" + role.getKey() + "\\b").matcher(code).find()) continue;
+                    sawRole = true;
+                    if (role.getValue().stream().noneMatch(layer -> in(pkg, layer))) {
+                        violations.add(f.getFileName() + " uses " + role.getKey());
+                    }
+                }
+            }
+        }
+        assertTrue("역할 인터페이스를 쓰는 곳을 찾지 못했다", sawRole);
+        assertTrue("필요한 역할만 받을 것: " + violations, violations.isEmpty());
     }
 }

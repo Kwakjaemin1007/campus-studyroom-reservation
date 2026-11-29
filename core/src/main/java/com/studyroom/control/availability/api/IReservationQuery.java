@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 예약 조회 창구. 상태를 바꾸지 않는다(상태 변경은 IReservationLifecycle만 한다).
+ * 예약 조회 창구. 상태를 바꾸지 않는다(상태 변경은 IAllocationOutcome·IAttendance·IReservationCommands가 한다).
  * 화면이 타임테이블과 내 예약을 그릴 때 쓴다.
  */
 public interface IReservationQuery {

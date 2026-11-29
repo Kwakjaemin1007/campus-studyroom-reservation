@@ -127,7 +127,7 @@ public final class StudyRoomSystem implements AutoCloseable {
         policySwitch = new PolicySwitchManager(policyRegistry, processor, switchState,
                 this::collectionOpen, clock, config.switchIdleWait(), config.switchLease(),
                 config.collectWindow().plus(config.switchLease()));
-        intake = new ReservationIntake(queue, slotCache, lifecycle, clock, config.minPartySize(), policyRegistry, policySwitch,
+        intake = new ReservationIntake(queue, slotCache, reservationQuery, clock, config.minPartySize(), policyRegistry, policySwitch,
                 bookingRules);
         examCalendar = new ExamCalendar(policyRegistry, examStore, reservationQuery, lifecycle, clock, config.switchLease());
 

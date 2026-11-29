@@ -1,7 +1,7 @@
 package com.studyroom.control.performance;
 
 import com.studyroom.control.availability.api.IDelayedMessage;
-import com.studyroom.control.availability.api.IReservationLifecycle;
+import com.studyroom.control.availability.api.IAllocationOutcome;
 import com.studyroom.control.availability.api.IReservationQuery;
 import com.studyroom.control.modifiable.api.IBookingRules;
 import com.studyroom.control.modifiable.api.ICreditPeriod;
@@ -29,7 +29,7 @@ import java.util.List;
 final class CloseTimeAllocator {
     private final ISlotLock slotLock;
     private final IPolicyProvider policies;
-    private final IReservationLifecycle lifecycle;
+    private final IAllocationOutcome lifecycle;
     private final IDelayedMessage delayed;
     private final SlotDecider decider;
     private final Clock clock;
@@ -39,7 +39,7 @@ final class CloseTimeAllocator {
     private final ICreditPeriod period;
     private final IBookingRules rules;
 
-    CloseTimeAllocator(ISlotLock slotLock, IPolicyProvider policies, IReservationLifecycle lifecycle, IDelayedMessage delayed,
+    CloseTimeAllocator(ISlotLock slotLock, IPolicyProvider policies, IAllocationOutcome lifecycle, IDelayedMessage delayed,
                        SlotDecider decider, Clock clock, Duration lockLease, Duration collectWindow,
                        IReservationQuery reservations, ICreditPeriod period, IBookingRules rules) {
         this.rules = rules;

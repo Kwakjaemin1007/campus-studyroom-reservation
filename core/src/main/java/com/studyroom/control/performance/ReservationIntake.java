@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.studyroom.control.performance.api.*;
-import com.studyroom.control.availability.api.IReservationLifecycle;
+import com.studyroom.control.availability.api.IReservationQuery;
 import com.studyroom.control.modifiable.api.AllocationTiming;
 import com.studyroom.control.modifiable.api.IBookingRules;
 import com.studyroom.control.modifiable.api.IPolicyProvider;
@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class ReservationIntake implements IReservationIntake {
     private final IAdmissionQueue queue;
     private final ISlotStatus slotStatus;
-    private final IReservationLifecycle lifecycle;
+    private final IReservationQuery reservations;
     private final Clock clock;
     private final int minPartySize;
     private final IPolicyProvider policies;
@@ -45,19 +45,19 @@ public final class ReservationIntake implements IReservationIntake {
      * @param policies     지금 정책. 접수 시점 버전을 신청에 찍고, 입찰을 안 쓰는 정책이면 입찰액을 0으로 정리한다
      * @param policySwitch 전환이 진행 중이면 마감형 신청을 잠시 받지 않는다(보류가 0이 되어야 전환할 수 있으므로)
      */
-    public ReservationIntake(IAdmissionQueue queue, ISlotStatus slotStatus, IReservationLifecycle lifecycle, Clock clock,
+    public ReservationIntake(IAdmissionQueue queue, ISlotStatus slotStatus, IReservationQuery reservations, Clock clock,
                              int minPartySize, IPolicyProvider policies, IPolicySwitch policySwitch) {
-        this(queue, slotStatus, lifecycle, clock, minPartySize, policies, policySwitch, null);
+        this(queue, slotStatus, reservations, clock, minPartySize, policies, policySwitch, null);
     }
 
     /** @param rules 운영 시간·시험 기간 예약 규칙. null이면 검사하지 않는다 */
-    public ReservationIntake(IAdmissionQueue queue, ISlotStatus slotStatus, IReservationLifecycle lifecycle, Clock clock,
+    public ReservationIntake(IAdmissionQueue queue, ISlotStatus slotStatus, IReservationQuery reservations, Clock clock,
                              int minPartySize, IPolicyProvider policies, IPolicySwitch policySwitch, IBookingRules rules) {
         this.rules = rules;
         this.minPartySize = minPartySize;
         this.queue = queue;
         this.slotStatus = slotStatus;
-        this.lifecycle = lifecycle;
+        this.reservations = reservations;
         this.clock = clock;
         this.policies = policies;
         this.policySwitch = policySwitch;
@@ -73,7 +73,7 @@ public final class ReservationIntake implements IReservationIntake {
         String id = Ids.requestId(c.userId(), idempotencyKey);
 
         // 멱등키: 이미 결과가 기록된 요청이면 그 결과를 그대로 돌려준다(DB 영구 기록).
-        Optional<Reservation> existing = lifecycle.find(id);
+        Optional<Reservation> existing = reservations.find(id);
         if (existing.isPresent()) return Ticket.of(existing.get());
 
         // 정책 확인: 앱이 본 규칙과 지금 규칙이 같을 때만 받는다.
@@ -145,7 +145,7 @@ public final class ReservationIntake implements IReservationIntake {
 
     @Override
     public Ticket getTicket(String ticketId) {
-        return lifecycle.find(ticketId).map(Ticket::of).orElseGet(() -> Ticket.pending(ticketId));
+        return reservations.find(ticketId).map(Ticket::of).orElseGet(() -> Ticket.pending(ticketId));
     }
 
     /** 캐시 장애로 조기 거절을 건너뛴 횟수(관측용). */

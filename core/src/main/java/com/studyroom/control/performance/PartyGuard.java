@@ -1,6 +1,5 @@
 package com.studyroom.control.performance;
 
-import com.studyroom.control.availability.api.IReservationLifecycle;
 import com.studyroom.control.availability.api.IReservationQuery;
 import com.studyroom.control.modifiable.api.IAllocationPolicy;
 import com.studyroom.control.modifiable.api.PolicyHandle;
@@ -59,19 +58,17 @@ final class PartyGuard {
     private static final Duration LOCK_WAIT = Duration.ofSeconds(1);
 
     private final ISlotLock slotLock;
-    private final IReservationLifecycle lifecycle;
     private final IReservationQuery reservations;
     private final Duration lockLease;
     private final IBookingRules rules;
     private final Clock clock;
 
     /** @param rules 보유 한도. null이면 세지 않는다 */
-    PartyGuard(ISlotLock slotLock, IReservationLifecycle lifecycle, IReservationQuery reservations, Duration lockLease,
+    PartyGuard(ISlotLock slotLock, IReservationQuery reservations, Duration lockLease,
                IBookingRules rules, Clock clock) {
         this.rules = rules;
         this.clock = clock;
         this.slotLock = slotLock;
-        this.lifecycle = lifecycle;
         this.reservations = reservations;
         this.lockLease = lockLease;
     }
@@ -90,7 +87,7 @@ final class PartyGuard {
         }
         try {
             // 이미 기록된 요청(큐 재전달)은 자기 자신과 겹친다고 보지 않도록 통과시킨다.
-            if (lifecycle.find(q.id()).isPresent()) return new Pass(Verdict.PASS, null, held);
+            if (reservations.find(q.id()).isPresent()) return new Pass(Verdict.PASS, null, held);
             int max = h.policy().maxSlotsPerDay();
             int maxPending = rules == null ? IBookingRules.NO_LIMIT : rules.maxPendingPerPerson();
             Instant now = clock.instant();

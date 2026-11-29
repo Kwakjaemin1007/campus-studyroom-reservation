@@ -1,6 +1,6 @@
 package com.studyroom.control.performance;
 
-import com.studyroom.control.availability.api.IReservationLifecycle;
+import com.studyroom.control.availability.api.IAllocationOutcome;
 import com.studyroom.control.modifiable.api.PolicyHandle;
 import com.studyroom.control.performance.api.CacheUnavailableException;
 import com.studyroom.control.performance.api.ISlotStatus;
@@ -19,9 +19,9 @@ import java.util.Map;
  */
 final class SlotDecider {
     private final ISlotStatus slotStatus;
-    private final IReservationLifecycle lifecycle;
+    private final IAllocationOutcome lifecycle;
 
-    SlotDecider(ISlotStatus slotStatus, IReservationLifecycle lifecycle) {
+    SlotDecider(ISlotStatus slotStatus, IAllocationOutcome lifecycle) {
         this.slotStatus = slotStatus;
         this.lifecycle = lifecycle;
     }
@@ -34,8 +34,8 @@ final class SlotDecider {
             ReservationRequest q = byId.get(d.requestId());
             if (q == null) continue;
             if (d.outcome() == AllocationDecision.Outcome.CONFIRM) {
-                IReservationLifecycle.ConfirmResult r = lifecycle.confirm(q, d, h.version(), h.name());
-                if (r == IReservationLifecycle.ConfirmResult.CONFIRMED || r == IReservationLifecycle.ConfirmResult.SLOT_TAKEN) {
+                IAllocationOutcome.ConfirmResult r = lifecycle.confirm(q, d, h.version(), h.name());
+                if (r == IAllocationOutcome.ConfirmResult.CONFIRMED || r == IAllocationOutcome.ConfirmResult.SLOT_TAKEN) {
                     markTakenQuietly(slot);
                 }
             } else {
