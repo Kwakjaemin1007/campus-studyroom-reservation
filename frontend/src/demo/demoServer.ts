@@ -378,11 +378,21 @@ export class DemoBackend {
     if (method === 'DELETE' && (m = path.match(/^\/admin\/exam-periods\/([^/]+)$/))) {
       requireAdmin(auth);
       const id = decodeURIComponent(m[1] ?? '');
-      const before = (s.exams ?? []).length;
+      const removed = (s.exams ?? []).find((p) => p.id === id);
+      if (!removed) throw new HttpError(404, '시험 기간이 없습니다');
       s.exams = (s.exams ?? []).filter((p) => p.id !== id);
-      if (s.exams.length === before) throw new HttpError(404, '시험 기간이 없습니다');
       s.policy = { ...s.policy, version: s.policy.version + 1 };
-      return { status: 200, body: null };
+      // 그 기간 자리에 보류 중이던 입찰은 마감을 기다리지 않고 바로 취소하고 크레딧을 돌려준다(백엔드 ExamCalendar.cancelPeriod)
+      let refunded = 0;
+      for (const r of Object.values(s.reservations)) {
+        const day = kstDateKeyOf(r.startsAt);
+        if (r.status === 'REQUESTED' && day >= removed.start && day <= removed.end) {
+          this.transition(r, 'CANCELED', 'EXAM_PERIOD_CANCELED');
+          this.refund(s, r.id);
+          refunded++;
+        }
+      }
+      return { status: 200, body: { refunded } };
     }
 
     if (method === 'POST' && path === '/devices/qr/scan') return this.scan(s, body.payload, body.roomId);
@@ -884,9 +894,9 @@ export class DemoBackend {
       return;
     }
     if (today === day) return;
-    const opens = day === exam.start ? day : shiftKey(day, -1);
+    const opens = shiftKey(day, -1);   // 시작일 자리도 전날부터
     const short = (k: string) => `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))}`;
-    if (today !== opens || day === exam.start) {
+    if (today !== opens) {
       throw new HttpError(400, `EXAM_NOT_OPEN:시험 기간 자리입니다. ${short(opens)}부터 신청할 수 있어요`);
     }
     if (this.opts.now() >= kstMs(today, CLOSE_HOUR)) {

@@ -295,7 +295,7 @@ export function StudentBookingView({ session }: { session: Session }) {
               시험 기간 {shortDay(nextExam.start)}~{shortDay(nextExam.end)}
             </strong>{' '}
             · 이 기간 자리는 {policyUIRegistry.labelOf(nextExam.policy)}로 배정합니다. 하루 전 {closeHour}시까지 입찰하면{' '}
-            {closeHour}시에 한꺼번에 정하고, 시작일 자리와 남은 자리는 당일에 신청할 수 있어요.
+            {closeHour}시에 한꺼번에 정하고, 남은 자리는 당일에 신청할 수 있어요. 시작일 자리도 하루 전부터 입찰할 수 있어요.
             {nextExam.maxSlotsPerDay !== null ? ` 하루 ${nextExam.maxSlotsPerDay}시간까지.` : ''}
           </p>
         ) : null}

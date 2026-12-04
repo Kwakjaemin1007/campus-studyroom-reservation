@@ -96,7 +96,7 @@ export function examPeriodOn(dateKey: string, periods: readonly ExamPeriodInfo[]
 
 /**
  * 시험 기간 자리를 지금 신청할 수 있는지 미리 알려 주는 문구(판단은 서버가 한다. 서버 BookingRules 와 같은 규칙).
- * 하루 전 운영 종료(22시)까지 입찰, 시작일은 당일부터, 당일에는 남은 자리를 받는다. 신청할 수 있으면 null.
+ * 하루 전부터 운영 종료(22시)까지 입찰(시작일 자리도 같다), 당일에는 남은 자리를 받는다. 신청할 수 있으면 null.
  */
 export function examBookingHint(
   dateKey: string,
@@ -106,7 +106,7 @@ export function examBookingHint(
   closeAt: Date,
 ): string | null {
   if (!period || dateKey === todayKey) return null;
-  const opens = dateKey === period.start ? dateKey : shiftKey(dateKey, -1);
+  const opens = shiftKey(dateKey, -1);
   if (todayKey < opens) return `시험 기간 자리입니다. ${shortDate(opens)}부터 신청할 수 있어요.`;
   if (todayKey === opens && now >= closeAt) return '내일 자리 입찰은 마감됐어요. 남은 자리는 내일 당일에 신청할 수 있어요.';
   return null;

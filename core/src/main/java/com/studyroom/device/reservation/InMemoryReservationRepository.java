@@ -109,6 +109,15 @@ public final class InMemoryReservationRepository implements IReservationReposito
     }
 
     @Override
+    public synchronized List<Reservation> findByStatus(ReservationStatus status) {
+        List<Reservation> out = new ArrayList<>();
+        for (Reservation r : rows.values()) {
+            if (r.status() == status) out.add(r);
+        }
+        return out;
+    }
+
+    @Override
     public synchronized List<SlotId> findOccupiedSlots() {
         return occupiedSlot.keySet().stream().map(SlotId::parse).toList();
     }

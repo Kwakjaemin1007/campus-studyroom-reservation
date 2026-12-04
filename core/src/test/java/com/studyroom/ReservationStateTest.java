@@ -62,7 +62,7 @@ public class ReservationStateTest {
             assertEquals(TransitionResult.NO_OP, sys.lifecycle.cancel(id, "late"));
             assertEquals(TransitionResult.APPLIED, sys.lifecycle.complete(id));
             assertEquals(COMPLETED, TestSupport.statusOf(sys, id));
-            assertEquals(TransitionResult.NOT_FOUND, sys.lifecycle.checkIn("nope", Instant.now()));
+            assertEquals(TransitionResult.NOT_FOUND, sys.lifecycle.checkIn("nope", sys.clock.instant()));
         }
     }
 }

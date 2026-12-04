@@ -21,6 +21,15 @@ public interface IReservationQuery {
     List<Reservation> confirmedBetween(Instant from, Instant to);
 
     /**
+     * 시작 시각이 [from, to) 안에 있고 아직 판정 전인 접수 중(REQUESTED) 예약.
+     * 시험 기간 취소 때 보류 입찰을 돌려보내는 데 쓴다.
+     */
+    List<Reservation> requestedBetween(Instant from, Instant to);
+
+    /** 지금 접수 중(REQUESTED)인 예약 전부. 정책 전환을 막는 보류 입찰이 있는지 볼 때 쓴다. */
+    List<Reservation> requested();
+
+    /**
      * 그 사람이 한국 시각 기준 그날 이미 쓴(또는 쓰기로 한) 슬롯 수. 하루 한도 판단에 쓴다.
      * 센다: 접수 중(REQUESTED), 확정, 입실, 이용 완료, 노쇼로 해제된 예약.
      * 세지 않는다: 거절, 직접 취소(자리를 돌려준 것).

@@ -11,6 +11,7 @@ import com.studyroom.control.policy.ExamCalendar;
 import com.studyroom.control.policy.PolicyCatalog;
 import com.studyroom.control.policy.PolicyRegistry;
 import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.policy.RegularPolicyHolds;
 import com.studyroom.control.policy.api.IAllocationPolicy;
 import com.studyroom.control.reservation.CheckInService;
 import com.studyroom.control.reservation.NoShowTimeoutHandler;
@@ -125,7 +126,7 @@ public final class StudyRoomSystem implements AutoCloseable {
 
         // 마감 대기는 접수 창 길이에 전환 임대만큼 여유를 더한다.
         policySwitch = new PolicySwitchManager(policyRegistry, processor, switchState,
-                this::collectionOpen, clock, config.switchIdleWait(), config.switchLease(),
+                new RegularPolicyHolds(reservationQuery, examStore), clock, config.switchIdleWait(), config.switchLease(),
                 config.collectWindow().plus(config.switchLease()));
         intake = new ReservationIntake(queue, slotCache, reservationQuery, clock, config.minPartySize(), policyRegistry, policySwitch,
                 bookingRules);
@@ -148,11 +149,6 @@ public final class StudyRoomSystem implements AutoCloseable {
         adminApi = new AdminPolicyApi(sso, policySwitch, policyRegistry, examCalendar);
         queryApi = new QueryApi(sso, policyRegistry, policySwitch, credits, reservationQuery, queue::depth,
                 config.grace(), config.collectWindow(), config.minPartySize(), examCalendar, config.hours());
-    }
-
-    /** 접수 창이 열려 보류 중인 요청이 있는가. 있으면 정책 전환을 막는다. */
-    private boolean collectionOpen() {
-        return repository.count(com.studyroom.domain.ReservationStatus.REQUESTED) > 0;
     }
 
     public StudyRoomSystem start() {

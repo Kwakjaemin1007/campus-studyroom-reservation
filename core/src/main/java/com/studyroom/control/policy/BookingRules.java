@@ -21,8 +21,8 @@ import java.util.Optional;
  *   <li>이미 시작한 자리도 끝나기 20분 전까지는 받는다(노쇼로 풀린 자리를 남은 시간 동안 쓰게). 입실 마감은 신청 시각 + 유예.</li>
  *   <li>오늘부터 7일 뒤 날짜까지만 받는다(11/26 결정, 선착순 1주일). 시험 기간 자리는 아래 규칙이 더 좁다.</li>
  *   <li>한 사람이 시작 전 예약을 3개까지만 들고 있을 수 있다(11/26 결정). 세는 일은 배정 단계(PartyGuard)가 한다.</li>
- *   <li>시험 기간 자리는 미리 잡을 수 없다. 하루 전 운영 종료(22:00)까지 입찰하고 그때 한꺼번에 판정한다.
- *       시작일 자리는 전날이 시험 기간이 아니므로 당일부터 받는다.</li>
+ *   <li>시험 기간 자리는 미리 잡을 수 없다. 하루 전 00:00부터 운영 종료(22:00)까지 입찰하고 그때 한꺼번에 판정한다.
+ *       시작일 자리도 같다(전날이 시험 기간이 아니어도 전날부터 받는다).</li>
  *   <li>시험 기간에도 당일에는 남은 자리를 받는다(10분 마감 방식).</li>
  *   <li>시험 기간이 아닌 날짜는 제한이 없다.</li>
  * </ul>
@@ -83,10 +83,9 @@ public final class BookingRules implements IBookingRules {
             return;
         }
 
-        if (today.equals(day)) return;                                   // 당일 남은 자리, 시작일
-        boolean dayBefore = today.equals(day.minusDays(1)) && !day.equals(exam.get().start());
-        if (!dayBefore) {
-            LocalDate opens = day.equals(exam.get().start()) ? day : day.minusDays(1);
+        if (today.equals(day)) return;                                   // 당일 남은 자리
+        if (!today.equals(day.minusDays(1))) {
+            LocalDate opens = day.minusDays(1);                          // 시작일도 전날부터
             throw new BookingRuleException(BookingRuleException.EXAM_NOT_OPEN,
                     String.format("시험 기간 자리입니다. %d/%d부터 신청할 수 있어요", opens.getMonthValue(), opens.getDayOfMonth()));
         }

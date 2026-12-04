@@ -35,6 +35,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class QasDemo {
     private static final Instant DAY = Instant.parse("2026-12-01T00:00:00Z");
+    /** 실시간으로 흐르는 시나리오가 시작하는 "지금": 2026-12-01 10:00(한국 시각). 언제 돌려도 운영 시간 안이다. */
+    private static final Instant DAYTIME = Instant.parse("2026-12-01T01:00:00Z");
+
+    /** DAYTIME에서 시작해 실제 시간만큼 흐르는 시계. 시스템 시계를 쓰면 밤에 돌릴 때 운영 시간 밖이 된다. */
+    private static Clock liveClock() {
+        return Clock.offset(Clock.systemUTC(), Duration.between(Instant.now(), DAYTIME));
+    }
 
     public static void main(String[] args) throws Exception {
         qas1();
@@ -44,12 +51,12 @@ public final class QasDemo {
     }
 
     private static SlotId slot(String room) {
-        return new SlotId(room, Instant.now().plus(Duration.ofDays(1)).truncatedTo(java.time.temporal.ChronoUnit.HOURS));
+        return new SlotId(room, DAYTIME.plus(Duration.ofDays(1)));   // 내일 10:00
     }
 
     private static void qas1() throws Exception {
         System.out.println("== QAS-1 성능: 1초 안에 1,000건, 슬롯 40개, 선착순 ==");
-        try (StudyRoomSystem sys = new StudyRoomSystem(Clock.systemUTC(), SystemConfig.defaults()).start()) {
+        try (StudyRoomSystem sys = new StudyRoomSystem(liveClock(), SystemConfig.defaults()).start()) {
             int users = 1000, slots = 40;
             ExecutorService pool = Executors.newFixedThreadPool(64);
             CountDownLatch go = new CountDownLatch(1);
@@ -90,7 +97,7 @@ public final class QasDemo {
 
     private static void qas2() throws Exception {
         System.out.println("== QAS-2 변경 용이성: 처리 중에 선착순 → 크레딧 베팅 ==");
-        try (StudyRoomSystem sys = new StudyRoomSystem(Clock.systemUTC(),
+        try (StudyRoomSystem sys = new StudyRoomSystem(liveClock(),
                 SystemConfig.defaults().withRates(1000, 100_000)).start()) {
             AtomicBoolean running = new AtomicBoolean(true);
             AtomicInteger submitted = new AtomicInteger();
@@ -164,7 +171,7 @@ public final class QasDemo {
 
     private static void qas5() throws Exception {
         System.out.println("== QAS-5 가용성: 피크 중 Redis(캐시) 중단 ==");
-        try (StudyRoomSystem sys = new StudyRoomSystem(Clock.systemUTC(), SystemConfig.defaults()).start()) {
+        try (StudyRoomSystem sys = new StudyRoomSystem(liveClock(), SystemConfig.defaults()).start()) {
             sys.slotCache.setAvailable(false);
             ExecutorService pool = Executors.newFixedThreadPool(32);
             List<Future<Integer>> futures = new ArrayList<>();

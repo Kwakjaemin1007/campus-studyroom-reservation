@@ -26,8 +26,10 @@ import java.util.function.BooleanSupplier;
  * 1 요청 → 2 CAS(ACTIVE→SWITCH_REQUESTED) → 2.5 보류 요청 0건 대기 → 3 진행 중 배정 0건 대기 → 4 DRAINING + 임대
  * → 5 pause() → 6 쓰기 락 → 7 교체·버전+1 → 8 resume()·ACTIVE
  *
- * 2.5단계(전환 예약): 마감형 정책의 접수 창이 열려 보류 요청이 있으면 거절하지 않고 받아 둔다.
- * SWITCH_REQUESTED 동안 접수는 새 마감형 신청을 받지 않으므로(ReservationIntake) 보류는 마감이 지나면 0이 된다.
+ * 2.5단계(전환 예약): 마감형 정책의 접수 창이 열려 평소 정책이 판정할 보류 요청이 있으면 거절하지 않고 받아 둔다.
+ * SWITCH_REQUESTED 동안 접수는 평소 정책의 새 마감형 신청을 받지 않으므로(ReservationIntake) 보류는 마감이 지나면 0이 된다.
+ * 시험 기간 날짜의 보류 입찰은 달력의 정책이 판정하고 22시까지 길게 보류될 수 있으므로 기다리지 않는다(RegularPolicyHolds).
+ * 그 입찰은 평소 정책을 바꿔도 판정 정책이 그대로라 마감 때 그대로 판정된다.
  * collectWait 안에 0이 되지 않으면 FAILED로 끝내고 정책은 그대로 둔다.
  *
  * 3단계에서 idleWait 안에 0건이 되지 않으면 5단계(pause)로 넘어가서 비운다.
@@ -49,7 +51,7 @@ public final class PolicySwitchManager implements IPolicySwitch, AutoCloseable {
     });
 
     /**
-     * @param collectionOpen 접수 창(베팅)이 열려 있어 보류 중인 요청이 있으면 true. 0이 될 때까지 교체를 미룬다
+     * @param collectionOpen 평소 정책이 판정할 접수 창(베팅)의 보류 요청이 있으면 true. 시험 기간 날짜의 보류는 세지 않는다. 0이 될 때까지 교체를 미룬다
      * @param collectWait    보류가 0이 되기를 기다리는 최대 시간(접수 창 길이보다 길게)
      */
     public PolicySwitchManager(PolicyRegistry registry, IAllocationGate gate, ISwitchStateStore state,

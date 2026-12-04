@@ -90,6 +90,18 @@ public final class ReservationQueryService implements IReservationQuery {
     }
 
     @Override
+    public List<Reservation> requestedBetween(Instant from, Instant to) {
+        return repository.findByStatus(ReservationStatus.REQUESTED).stream()
+                .filter(r -> !r.slot().startsAt().isBefore(from) && r.slot().startsAt().isBefore(to))
+                .toList();
+    }
+
+    @Override
+    public List<Reservation> requested() {
+        return repository.findByStatus(ReservationStatus.REQUESTED);
+    }
+
+    @Override
     public List<SlotId> occupiedSlots(Instant from, Instant to) {
         return repository.findOccupiedSlots().stream()
                 .filter(s -> !s.startsAt().isBefore(from) && s.startsAt().isBefore(to))
