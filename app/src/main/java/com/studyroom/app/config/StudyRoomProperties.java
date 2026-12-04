@@ -12,6 +12,10 @@ public class StudyRoomProperties {
     private int workers = 16;
     private int graceMinutes = 10;
     private int collectWindowMinutes = 10;
+    /** 시연·점검용. 정하면 graceMinutes 대신 쓴다(노쇼 해제를 몇 초 만에 보려고). */
+    private Integer graceSeconds;
+    /** 시연·점검용. 정하면 collectWindowMinutes 대신 쓴다. */
+    private Integer collectWindowSeconds;
     private int initialCredits = 100;
     private CreditBettingPolicy.Pricing pricing = CreditBettingPolicy.Pricing.FIRST_PRICE;
     private int perUserRate = 5;
@@ -22,8 +26,11 @@ public class StudyRoomProperties {
 
     public SystemConfig toSystemConfig() {
         SystemConfig d = SystemConfig.defaults();
-        return new SystemConfig(workers, d.lockLease(), Duration.ofMinutes(graceMinutes),
-                Duration.ofMinutes(collectWindowMinutes), initialCredits, pricing, perUserRate, globalRate,
+        Duration grace = graceSeconds != null ? Duration.ofSeconds(graceSeconds) : Duration.ofMinutes(graceMinutes);
+        Duration collectWindow = collectWindowSeconds != null
+                ? Duration.ofSeconds(collectWindowSeconds) : Duration.ofMinutes(collectWindowMinutes);
+        return new SystemConfig(workers, d.lockLease(), grace,
+                collectWindow, initialCredits, pricing, perUserRate, globalRate,
                 d.maxReceiveCount(), d.switchIdleWait(), d.switchLease(), initialPolicy, minPartySize);
     }
 
@@ -62,6 +69,10 @@ public class StudyRoomProperties {
     public void setGraceMinutes(int v) { this.graceMinutes = v; }
     public int getCollectWindowMinutes() { return collectWindowMinutes; }
     public void setCollectWindowMinutes(int v) { this.collectWindowMinutes = v; }
+    public Integer getGraceSeconds() { return graceSeconds; }
+    public void setGraceSeconds(Integer v) { this.graceSeconds = v; }
+    public Integer getCollectWindowSeconds() { return collectWindowSeconds; }
+    public void setCollectWindowSeconds(Integer v) { this.collectWindowSeconds = v; }
     public int getInitialCredits() { return initialCredits; }
     public void setInitialCredits(int v) { this.initialCredits = v; }
     public CreditBettingPolicy.Pricing getPricing() { return pricing; }

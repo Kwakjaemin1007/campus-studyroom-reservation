@@ -455,6 +455,15 @@ export class DemoBackend {
     if (s.queue.some((q) => q.id === id)) return { status: 202, body: { ticketId: id, status: 'PENDING', detail: null } };
 
     this.checkBookingRules(s, startsAt);
+    // ReservationIntake.submit 의 정책 확인: 앱이 본 정책 버전이 지금과 다르면 409, 마감형 정책을 바꾸는 중이면 409.
+    const now0 = this.opts.now();
+    const policyNow = this.policyFor(s, startsAt, now0);
+    if (typeof body.policyVersion === 'number' && body.policyVersion !== s.policy.version) {
+      throw new HttpError(409, `POLICY_CHANGED:배정 정책이 ${policyNow}(으)로 바뀌었습니다. 새 규칙으로 다시 신청해 주세요`);
+    }
+    if (policyNow === s.policy.name && POLICIES[policyNow] === 'AT_CLOSE' && this.phase(s) !== 'ACTIVE') {
+      throw new HttpError(409, 'POLICY_SWITCHING:배정 정책을 바꾸는 중이라 잠시 신청을 받지 않습니다');
+    }
     if (this.isTaken(s, roomId, startsAt)) throw new HttpError(409, '이미 마감된 슬롯입니다');
 
     const now = this.opts.now();
@@ -870,7 +879,8 @@ export class DemoBackend {
         canceled++;
       }
     }
-    return { period: { ...period, timing: POLICIES[policy], maxSlotsPerDay: MAX_SLOTS_PER_DAY[policy] ?? null }, canceled };
+    // 서버(IExamCalendar.Registration)는 timing·maxSlotsPerDay 를 주지 않는다. 그 값은 GET /policy 의 examPeriods 에만 있다.
+    return { period: { ...period }, canceled };
   }
 
   /** BookingRules.check 와 같은 규칙. 어기면 400 "코드:안내" */
