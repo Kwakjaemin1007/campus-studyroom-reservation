@@ -256,6 +256,38 @@ aws 프로필에 필요한 리소스:
 SSO와 알림은 외부 시스템이라 aws 프로필에서도 가짜 구현을 쓴다. 실제 Adapter가 생기면 `AwsConfig`의
 `authPort()`, `notifier()` 두 빈만 바꾼다.
 
+## AS-IS 비교 측정
+
+발표용으로 "같은 시나리오로 AS-IS와 비교"한 숫자를 만든다. `com.studyroom.asis`는 팀이 복원한 AS-IS(컨트롤러 → 서비스 → 저장소,
+선착순이 코드에 박혀 있고, 상태는 RESERVED·CANCELED뿐, (방, 시작 시각) 유니크 제약)를 가장 작게 옮긴 것이다. 실제 AS-IS 코드가 아니다.
+`demo.AsIsComparison`이 QAS-1(피크), QAS-2(정책 변경), QAS-3(노쇼)을 AS-IS와 TO-BE(실제 `StudyRoomSystem`)에 똑같이 돌려 표를 찍는다.
+
+```bash
+# 저장소 루트에서. 약 1분. --write를 주면 docs/measurements/asis-vs-tobe.md에 저장한다
+mkdir -p build/cmp && javac --release 17 -encoding UTF-8 -d build/cmp $(find core/src/main/java -name '*.java')
+java -Dfile.encoding=UTF-8 -cp build/cmp com.studyroom.demo.AsIsComparison --write
+java -cp build/cmp com.studyroom.demo.AsIsComparison dbMs=10 pool=10 redeploySec=30   # 가정값 바꾸기
+```
+
+이 숫자는 **한 JVM 안의 메모리 시뮬레이션**이다. AWS에서 잰 값이 아니다. 가정값은 출력 맨 위에 그대로 적히고, 인자 `이름=값`(또는 `-Dcmp.이름=값`)으로 바꾼다.
+
+| 인자 | 기본 | 뜻 |
+| --- | --- | --- |
+| `dbMs` | 5 | 쿼리 한 번의 지연(L). AS-IS와 TO-BE 저장소가 같은 값을 쓴다 |
+| `pool` | 20 | DB 연결 풀 크기(P). 못 얻고 `timeoutMs`가 지나면 AS-IS는 503, TO-BE는 5xx |
+| `timeoutMs` | 1000 | 연결 대기 제한(T) |
+| `web` | 200 | 웹 요청 스레드 수(W). 두 시스템이 같은 크기를 쓴다 |
+| `ssoMs`, `asisTx` | 0, false | AS-IS가 SSO를 부르는 시간과, reserve 내내 연결을 쥐는지(@Transactional 가정). 실제 값을 몰라 AS-IS에 유리하게 둔 값이다 |
+| `edgeMs` | 10 | TO-BE 접수의 외부 호출(SQS 적재, Redis 조회) 합 가정 |
+| `n`, `slots` | 1000, 40 | QAS-1 요청 수와 슬롯 수 |
+| `rate`, `streamSec`, `switchAtSec` | 50, 20, 10 | QAS-2 초당 요청 수, 흘리는 시간, 정책을 바꾸는 시점 |
+| `redeploySec` | 60 | QAS-2에서 AS-IS 재배포로 서비스가 내려가는 시간(D). 가정값 |
+| `rooms`, `noShowPct` | 40, 25 | QAS-3 확정 예약 수와 노쇼 비율 |
+
+TO-BE에 DB 비용을 입히는 방법: `StudyRoomSystem`의 오버로드 생성자에 저장소 데코레이터(`LatencyReservationRepository`, `LatencyCreditRepository`)를
+넘긴다. 기본 조립은 그대로고 이 비교 측정에서만 쓴다. 결과를 읽을 때는 문서 아래쪽 "한계"와 가정을 바꿔 본 표를 같이 본다.
+테스트는 `AsIsComparisonTest`(작은 값, 방향만 확인).
+
 ## Gradle 없이 코어 테스트하기
 
 ```bash
