@@ -1,0 +1,10 @@
+# cp terraform.tfvars.example terraform.tfvars 후 my_ip_cidr만 채우면 된다.
+my_ip_cidr = "203.0.113.7/32"
+
+# 선택
+# region           = "ap-northeast-2"
+# task_cpu         = 1024     # QAS-1 측정 때 권장 (task_memory = 2048 과 함께)
+# task_memory      = 2048
+# enable_loadgen   = true     # 같은 리전의 k6 EC2
+# grace_minutes    = 2        # QAS-3 시연을 빨리 끝내려면
+# cpu_architecture = "ARM64"  # 이미지를 linux/arm64 로 만들었을 때

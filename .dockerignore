@@ -1,0 +1,17 @@
+# docker build 컨텍스트(저장소 루트)에서 뺄 것. node_modules·빌드 결과가 들어가면 이미지 빌드가 느려진다.
+.git
+.gitignore
+.idea
+.gradle
+**/build
+**/out
+**/*.iml
+.DS_Store
+
+frontend
+infra
+loadtest
+**/node_modules
+
+README.md
+run-tests.sh
