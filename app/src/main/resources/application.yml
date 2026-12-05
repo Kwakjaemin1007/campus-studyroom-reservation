@@ -11,12 +11,16 @@ studyroom:
   workers: 16
   grace-minutes: 10
   collect-window-minutes: 10      # ★ 팀 미정
+  # grace-seconds: 60             # 시연용: 정하면 grace-minutes 대신 쓴다 (노쇼 해제를 1분 만에 보기)
+  # collect-window-seconds: 30    # 시연용: 정하면 collect-window-minutes 대신 쓴다
   initial-credits: 100            # ★ 팀 미정
   pricing: FIRST_PRICE            # ★ 팀 미정 (FIRST_PRICE | SECOND_PRICE)
   per-user-rate: 5                # ★ 팀 미정
   global-rate: 5000               # ★ 팀 미정
   initial-policy: FCFS
   min-party-size: 2               # 신청자 포함 최소 인원 (11/19 회의)
+  cors:
+    allowed-origins: http://localhost:5173   # 화면을 다른 주소에서 열 때만 필요. 쉼표로 여러 개 (CorsConfig)
 
 ---
 spring:

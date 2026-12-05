@@ -1,0 +1,15 @@
+#cloud-config
+write_files:
+  - path: /opt/loadtest/qas1-peak.js
+    encoding: gz+b64
+    permissions: "0644"
+    content: ${qas1_js}
+  - path: /opt/loadtest/smoke.js
+    encoding: gz+b64
+    permissions: "0644"
+    content: ${smoke_js}
+runcmd:
+  - mkdir -p /opt/loadtest/results
+  - chmod 777 /opt/loadtest/results
+  - dnf install -y https://dl.k6.io/rpm/repo.rpm
+  - dnf install -y k6

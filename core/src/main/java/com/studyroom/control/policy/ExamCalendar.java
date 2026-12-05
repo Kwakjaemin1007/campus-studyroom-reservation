@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
@@ -27,9 +28,14 @@ import java.util.concurrent.locks.Lock;
  * 등록·취소는 정책 전환과 같은 쓰기 락을 잡고 버전을 올린다.
  * 그래서 등록 순간 배정 중이던 건은 옛 달력으로 끝나고, 큐에 있던 신청은 POLICY_CHANGED로 돌려보낸다.
  * 등록 전에 이미 잡힌 그 기간의 자리는 자동 취소하고 구성원에게 알린다.
+ * 반대로 기간을 취소하면 그 기간 자리에 보류 중이던 입찰도 마감을 기다리지 않고 바로 취소·환불하고 알린다.
  */
 public final class ExamCalendar implements IExamCalendar {
     public static final String CANCEL_REASON = "EXAM_PERIOD";
+    /** 시험 기간을 취소해 보류 입찰을 돌려보낼 때의 사유 */
+    public static final String PERIOD_CANCELED_REASON = "EXAM_PERIOD_CANCELED";
+    static final String PERIOD_CANCELED_MESSAGE = "시험 기간이 취소되어 입찰이 취소되었습니다. 사용한 크레딧은 모두 돌려드렸어요. "
+            + "이 날짜는 이제 선착순으로 다시 신청할 수 있어요";
     static final String CANCEL_MESSAGE = "시험 기간으로 지정되어 예약이 취소되었습니다. 이 날짜는 하루 전에 크레딧 베팅으로 다시 신청할 수 있어요";
 
     private final PolicyRegistry registry;
@@ -78,13 +84,31 @@ public final class ExamCalendar implements IExamCalendar {
     }
 
     @Override
-    public boolean cancel(String id) {
-        boolean[] removed = new boolean[1];
+    public Optional<Cancellation> cancelPeriod(String id) {
+        ExamPeriod[] removed = new ExamPeriod[1];
         underWriteLock(() -> {
-            removed[0] = store.delete(id);
-            if (removed[0]) registry.bumpVersion();
+            // 지울 기간을 먼저 찾아 둔다(삭제 뒤에는 날짜를 알 수 없다).
+            removed[0] = store.all().stream().filter(p -> p.id().equals(id)).findFirst().orElse(null);
+            if (removed[0] != null && store.delete(id)) {
+                registry.bumpVersion();
+            } else {
+                removed[0] = null;
+            }
         });
-        return removed[0];
+        if (removed[0] == null) return Optional.empty();
+        // 보류 입찰 환불은 쓰기 락을 놓은 뒤에 한다(등록 때 확정 예약을 취소하는 것과 같은 방식).
+        // 락이 풀린 시점에는 달력과 버전이 이미 바뀌어 있다. 큐에 남은 옛 신청은 POLICY_CHANGED로 돌아가고
+        // 새 신청은 평소 규칙을 타므로 이 기간 자리에 새 보류가 생기지 않아, 지금 보이는 보류가 전부다.
+        // 락 안에서 하면 그동안 모든 배정이 멈춘다. 취소는 조건부 갱신이라 그사이 마감 타이머가 먼저 거절해도 한 번만 환불된다.
+        int refunded = 0;
+        ExamPeriod p = removed[0];
+        for (Reservation r : reservations.requestedBetween(CampusTime.startOfDay(p.start()),
+                CampusTime.startOfDay(p.end().plusDays(1)))) {
+            if (lifecycle.cancel(r.id(), PERIOD_CANCELED_REASON, PERIOD_CANCELED_MESSAGE) == TransitionResult.APPLIED) {
+                refunded++;
+            }
+        }
+        return Optional.of(new Cancellation(p, refunded));
     }
 
     @Override

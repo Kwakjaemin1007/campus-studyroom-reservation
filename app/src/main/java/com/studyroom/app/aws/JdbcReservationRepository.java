@@ -167,6 +167,12 @@ public final class JdbcReservationRepository implements IReservationRepository {
     }
 
     @Override
+    public List<Reservation> findByStatus(ReservationStatus status) {
+        return jdbc.query("SELECT * FROM reservation WHERE status = ? ORDER BY sequence_no",
+                ROW, status.name()).stream().map(this::withParty).toList();
+    }
+
+    @Override
     public List<SlotId> findOccupiedSlots() {
         return jdbc.query("SELECT occupied_slot_key FROM reservation WHERE occupied_slot_key IS NOT NULL",
                 (rs, n) -> SlotId.parse(rs.getString(1)));
@@ -180,11 +186,5 @@ public final class JdbcReservationRepository implements IReservationRepository {
     @Override
     public void markOutboxPublished(String outboxId) {
         jdbc.update("DELETE FROM outbox WHERE id = ?", outboxId);
-    }
-
-    /** 접수 창이 열려 보류 중인 요청 수. 정책 전환을 막을지 판단할 때 쓴다. */
-    public int countRequested() {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM reservation WHERE status = 'REQUESTED'", Integer.class);
-        return n == null ? 0 : n;
     }
 }

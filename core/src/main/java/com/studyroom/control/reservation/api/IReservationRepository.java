@@ -34,6 +34,9 @@ public interface IReservationRepository {
 
     List<Reservation> findBySlotAndStatus(SlotId slot, ReservationStatus status);
 
+    /** 그 상태인 예약 전부(구성원 포함). 접수 중(REQUESTED)처럼 수가 적은 상태를 읽을 때만 쓴다. */
+    List<Reservation> findByStatus(ReservationStatus status);
+
     /** 지금 차 있는 슬롯 목록. 캐시 재구성에 쓴다. */
     List<SlotId> findOccupiedSlots();
 

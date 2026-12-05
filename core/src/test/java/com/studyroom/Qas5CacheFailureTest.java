@@ -10,7 +10,6 @@ import com.studyroom.domain.Ticket;
 import org.junit.Test;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -60,8 +59,8 @@ public class Qas5CacheFailureTest {
         try (StudyRoomSystem sys = new StudyRoomSystem(TestSupport.liveClock(), SystemConfig.defaults().withMinPartySize(1))) {
             // 큐와 락을 모두 우회해 같은 슬롯에 두 건을 직접 확정해 본다.
             SlotId slot = TestSupport.slot("R1", 9);
-            ReservationRequest a = new ReservationRequest("A", "ka", "a", slot, Instant.now(), 1, 0, 0);
-            ReservationRequest b = new ReservationRequest("B", "kb", "b", slot, Instant.now(), 2, 0, 0);
+            ReservationRequest a = new ReservationRequest("A", "ka", "a", slot, sys.clock.instant(), 1, 0, 0);
+            ReservationRequest b = new ReservationRequest("B", "kb", "b", slot, sys.clock.instant(), 2, 0, 0);
             assertEquals(ConfirmResult.CONFIRMED, sys.lifecycle.confirm(a, AllocationDecision.confirm("A", 0), 1, "FCFS"));
             assertEquals(ConfirmResult.SLOT_TAKEN, sys.lifecycle.confirm(b, AllocationDecision.confirm("B", 0), 1, "FCFS"));
             assertEquals(ConfirmResult.DUPLICATE, sys.lifecycle.confirm(a, AllocationDecision.confirm("A", 0), 1, "FCFS"));

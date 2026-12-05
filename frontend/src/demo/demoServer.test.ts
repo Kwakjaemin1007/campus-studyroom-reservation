@@ -345,6 +345,48 @@ describe('시험 기간 (11/25 결정, 백엔드 ExamPeriodTest 와 같은 규�
     expect((await api.reservations.getDetail(outside.ticketId))?.status).toBe('CONFIRMED');
   });
 
+  const msUntil = (iso: string) => Date.parse(iso) - Date.parse('2026-11-17T00:00:00Z');
+
+  it('시작일 자리도 전날부터 입찰하고, 이틀 전은 못 받고, 전날 22시 이후는 마감', async () => {
+    const { api, as, tick } = setup();
+    as('admin:root');
+    await api.adminPolicy.registerExamPeriod({ start: '2026-11-20', end: '2026-11-22', policy: 'CREDIT_BETTING' });
+
+    as('user:a:0');
+    const twoDaysBefore = await api.reservations.reserve({ slot: at('2026-11-20', 14), bidAmount: 10, companions: mate() }).catch((e: unknown) => e);
+    expect(twoDaysBefore).toMatchObject({ kind: 'booking_rule' });
+    expect((twoDaysBefore as { userMessage: string }).userMessage).toContain('11/19부터');
+
+    tick(msUntil('2026-11-19T10:00:00+09:00'));
+    const eve = await api.reservations.reserve({ slot: at('2026-11-20', 14), bidAmount: 10, companions: mate() });
+    expect((await api.reservations.getDetail(eve.ticketId))?.status).toBe('REQUESTED');
+
+    tick(msUntil('2026-11-19T22:00:00+09:00') - msUntil('2026-11-19T10:00:00+09:00'));
+    as('user:b:0');
+    const late = await api.reservations.reserve({ slot: at('2026-11-20', 15), bidAmount: 10, companions: mate() }).catch((e: unknown) => e);
+    expect(late).toMatchObject({ kind: 'booking_rule' });
+  });
+
+  it('시험 기간을 지우면 보류 중인 입찰은 바로 취소되고 크레딧이 돌아온다', async () => {
+    const { api, as, tick } = setup();
+    as('admin:root');
+    const reg = await api.adminPolicy.registerExamPeriod({ start: '2026-11-20', end: '2026-11-22', policy: 'CREDIT_BETTING' });
+    tick(msUntil('2026-11-19T10:00:00+09:00'));
+    as('user:a:0');
+    const bid = await api.reservations.reserve({ slot: at('2026-11-20', 14), bidAmount: 30, companions: mate() });
+    expect((await api.reservations.getDetail(bid.ticketId))?.status).toBe('REQUESTED');
+    const held = await api.credits.getBalance();
+    expect(held.supported && held.value).toMatchObject({ available: 70, held: 30 });
+
+    as('admin:root');
+    await api.adminPolicy.cancelExamPeriod(reg.period.id);
+
+    as('user:a:0');
+    expect(await api.reservations.getDetail(bid.ticketId)).toMatchObject({ status: 'CANCELED', reasonCode: 'EXAM_PERIOD_CANCELED' });
+    const back = await api.credits.getBalance();
+    expect(back.supported && back.value).toMatchObject({ available: 100, held: 0 });
+  });
+
   it('운영 시간 밖 자리는 받지 않는다', async () => {
     const { api, as } = setup();
     as('user:a:0');

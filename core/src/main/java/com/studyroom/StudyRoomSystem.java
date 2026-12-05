@@ -11,6 +11,7 @@ import com.studyroom.control.policy.ExamCalendar;
 import com.studyroom.control.policy.PolicyCatalog;
 import com.studyroom.control.policy.PolicyRegistry;
 import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.policy.RegularPolicyHolds;
 import com.studyroom.control.policy.api.IAllocationPolicy;
 import com.studyroom.control.reservation.CheckInService;
 import com.studyroom.control.reservation.NoShowTimeoutHandler;
@@ -19,7 +20,9 @@ import com.studyroom.control.reservation.OutboxRelay;
 import com.studyroom.control.reservation.ReservationLifecycle;
 import com.studyroom.control.reservation.ReservationQueryService;
 import com.studyroom.control.reservation.SessionEndHandler;
+import com.studyroom.control.credit.api.ICreditRepository;
 import com.studyroom.control.reservation.api.INotifier;
+import com.studyroom.control.reservation.api.IReservationRepository;
 import com.studyroom.device.allocation.InMemoryAdmissionQueue;
 import com.studyroom.device.allocation.InMemorySlotLock;
 import com.studyroom.device.reservation.InMemorySlotStatusCache;
@@ -41,6 +44,7 @@ import com.studyroom.domain.DelayedMessage;
 import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import java.util.function.UnaryOperator;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
@@ -95,12 +99,28 @@ public final class StudyRoomSystem implements AutoCloseable {
 
     /** @param notifierOverride 알림 Adapter를 다른 구현으로 갈아 끼울 때 (QAS-4 확인용). null이면 기본 구현 */
     public StudyRoomSystem(Clock clock, SystemConfig config, INotifier notifierOverride) {
+        this(clock, config, notifierOverride, null, null);
+    }
+
+    /**
+     * 저장소를 데코레이터로 감싸 끼우는 조립(AS-IS 비교 측정에서 DB 지연을 입힐 때만 쓴다).
+     * 필드 repository는 감싸지 않은 메모리 저장소 그대로라 검증 코드는 지연 없이 읽는다.
+     *
+     * @param repositoryDecorator Control이 쓰는 예약 저장소를 감싸는 함수. null이면 그대로
+     * @param creditDecorator     크레딧 저장소를 감싸는 함수. null이면 그대로
+     */
+    public StudyRoomSystem(Clock clock, SystemConfig config, INotifier notifierOverride,
+                           UnaryOperator<IReservationRepository> repositoryDecorator,
+                           UnaryOperator<ICreditRepository> creditDecorator) {
         this.clock = clock;
         this.config = config;
         INotifier notifier = notifierOverride != null ? notifierOverride : notifications;
 
         queue = new InMemoryAdmissionQueue(clock, config.maxReceiveCount(), 20);
         repository = new InMemoryReservationRepository(clock);
+        IReservationRepository repo = repositoryDecorator == null ? repository : repositoryDecorator.apply(repository);
+        ICreditRepository creditRepo = new InMemoryCreditRepository();
+        if (creditDecorator != null) creditRepo = creditDecorator.apply(creditRepo);
         scheduler = new InMemoryDelayedMessageScheduler(clock, config.maxReceiveCount());
 
         List<IAllocationPolicy> policies = PolicyCatalog.standard(config.pricing());   // 새 정책은 PolicyCatalog에 한 줄
@@ -108,24 +128,24 @@ public final class StudyRoomSystem implements AutoCloseable {
                 new InMemoryActivePolicyStore(), new ReentrantReadWriteLock(), examStore);
         SemesterCreditPeriod semester = new SemesterCreditPeriod();
         // 크레딧은 시험 기간마다 초기화, 노쇼 패널티는 학기 단위
-        credits = new CreditLedger(new InMemoryCreditRepository(), config.initialCredits(), clock,
+        credits = new CreditLedger(creditRepo, config.initialCredits(), clock,
                 new ExamCreditPeriod(semester, examStore));
         bookingRules = new BookingRules(config.hours(), examStore, BookingRules.DEFAULT_DAYS_AHEAD, config.maxPendingPerPerson());
 
-        OutboxPublisher publisher = new OutboxPublisher(repository, scheduler, notifier);
-        lifecycle = new ReservationLifecycle(repository, publisher, scheduler, slotCache, credits, clock, config.grace());
+        OutboxPublisher publisher = new OutboxPublisher(repo, scheduler, notifier);
+        lifecycle = new ReservationLifecycle(repo, publisher, scheduler, slotCache, credits, clock, config.grace());
         checkIn = new CheckInService(lifecycle);
         noShowHandler = new NoShowTimeoutHandler(lifecycle);
         sessionEndHandler = new SessionEndHandler(lifecycle);
-        outboxRelay = new OutboxRelay(repository, publisher);
-        reservationQuery = new ReservationQueryService(repository);
+        outboxRelay = new OutboxRelay(repo, publisher);
+        reservationQuery = new ReservationQueryService(repo);
 
         processor = new AllocationProcessor(queue, slotLock, slotCache, policyRegistry, lifecycle, reservationQuery, scheduler, clock,
                 config.workers(), config.lockLease(), config.collectWindow(), semester, bookingRules);
 
         // 마감 대기는 접수 창 길이에 전환 임대만큼 여유를 더한다.
         policySwitch = new PolicySwitchManager(policyRegistry, processor, switchState,
-                this::collectionOpen, clock, config.switchIdleWait(), config.switchLease(),
+                new RegularPolicyHolds(reservationQuery, examStore), clock, config.switchIdleWait(), config.switchLease(),
                 config.collectWindow().plus(config.switchLease()));
         intake = new ReservationIntake(queue, slotCache, reservationQuery, clock, config.minPartySize(), policyRegistry, policySwitch,
                 bookingRules);
@@ -148,11 +168,6 @@ public final class StudyRoomSystem implements AutoCloseable {
         adminApi = new AdminPolicyApi(sso, policySwitch, policyRegistry, examCalendar);
         queryApi = new QueryApi(sso, policyRegistry, policySwitch, credits, reservationQuery, queue::depth,
                 config.grace(), config.collectWindow(), config.minPartySize(), examCalendar, config.hours());
-    }
-
-    /** 접수 창이 열려 보류 중인 요청이 있는가. 있으면 정책 전환을 막는다. */
-    private boolean collectionOpen() {
-        return repository.count(com.studyroom.domain.ReservationStatus.REQUESTED) > 0;
     }
 
     public StudyRoomSystem start() {

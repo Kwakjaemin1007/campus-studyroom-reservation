@@ -67,12 +67,22 @@ public final class AdminPolicyApi {
         return ApiResponse.ok(exams == null ? List.of() : exams.upcoming());
     }
 
-    /** DELETE /admin/exam-periods/{id} — 그 날짜는 다시 평소 정책. 이미 베팅으로 잡힌 예약은 그대로 둔다 */
-    public ApiResponse<Void> cancelExamPeriod(String token, String id) {
-        ApiResponse<Void> denied = requireAdmin(token);
+    /** DELETE /admin/exam-periods/{id} 응답. refunded는 바로 취소·환불한 보류 입찰 수 */
+    public record ExamPeriodCancellation(int refunded) {
+    }
+
+    /**
+     * DELETE /admin/exam-periods/{id} — 200 + 환불한 보류 입찰 수. 그 날짜는 다시 평소 정책이 된다.
+     * 이미 베팅으로 확정된 예약은 그대로 두고, 아직 판정 전인 입찰은 바로 취소하고 크레딧을 돌려준다.
+     */
+    public ApiResponse<ExamPeriodCancellation> cancelExamPeriod(String token, String id) {
+        ApiResponse<ExamPeriodCancellation> denied = requireAdmin(token);
         if (denied != null) return denied;
         try {
-            return exams != null && exams.cancel(id) ? ApiResponse.ok(null) : ApiResponse.error(404, "시험 기간이 없습니다");
+            if (exams == null) return ApiResponse.error(404, "시험 기간이 없습니다");
+            return exams.cancelPeriod(id)
+                    .map(c -> ApiResponse.ok(new ExamPeriodCancellation(c.refunded())))
+                    .orElseGet(() -> ApiResponse.error(404, "시험 기간이 없습니다"));
         } catch (SwitchConflictException e) {
             return ApiResponse.error(409, e.getMessage());
         }

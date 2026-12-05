@@ -15,6 +15,7 @@ import com.studyroom.control.policy.ExamCalendar;
 import com.studyroom.control.policy.PolicyCatalog;
 import com.studyroom.control.policy.PolicyRegistry;
 import com.studyroom.control.policy.PolicySwitchManager;
+import com.studyroom.control.policy.RegularPolicyHolds;
 import com.studyroom.control.policy.api.IAllocationPolicy;
 import com.studyroom.control.policy.api.IExamPeriodStore;
 import com.studyroom.control.reservation.CheckInService;
@@ -185,9 +186,9 @@ public class AwsConfig {
     @Bean(destroyMethod = "close")
     PolicySwitchManager policySwitchManager(PolicyRegistry registry, AllocationProcessor processor,
                                             RedissonClient redisson, JdbcReservationRepository repository,
-                                            Clock clock, SystemConfig config) {
+                                            IExamPeriodStore exams, Clock clock, SystemConfig config) {
         return new PolicySwitchManager(registry, processor, new RedisPolicyStores.SwitchStateStore(redisson),
-                () -> repository.countRequested() > 0, clock, config.switchIdleWait(), config.switchLease(),
+                new RegularPolicyHolds(new ReservationQueryService(repository), exams), clock, config.switchIdleWait(), config.switchLease(),
                 config.collectWindow().plus(config.switchLease()));
     }
 

@@ -7,6 +7,11 @@ import com.studyroom.control.policy.api.IExamCalendar;
 import com.studyroom.boundary.AdminPolicyApi;
 import com.studyroom.boundary.ApiResponse;
 import com.studyroom.boundary.QueryApi;
+import com.studyroom.control.credit.SemesterCreditPeriod;
+import com.studyroom.control.policy.ExamCreditPeriod;
+import com.studyroom.control.policy.api.ExamPeriod;
+import com.studyroom.control.policy.api.SwitchStatus;
+import com.studyroom.device.policy.InMemoryExamPeriodStore;
 import com.studyroom.domain.Reservation;
 import com.studyroom.domain.ReservationStatus;
 import com.studyroom.domain.SlotId;
@@ -79,7 +84,7 @@ public class ExamPeriodTest {
     }
 
     @Test
-    public void examSeatsOpenOnlyTheDayBeforeAndTheStartDayOnTheDay() throws Exception {
+    public void examSeatsOpenTheDayBeforeIncludingTheStartDay() throws Exception {
         MutableClock clock = new MutableClock(kst(1, 10));
         try (StudyRoomSystem sys = system(clock)) {
             registerExam(sys, 7, 20);
@@ -89,17 +94,69 @@ public class ExamPeriodTest {
             assertTrue(early.error(), early.error().startsWith(BookingRuleException.EXAM_NOT_OPEN + ":"));
             assertTrue(early.error().contains("12/9부터"));
 
+            clock.set(kst(5, 10));
+            ApiResponse<Ticket> twoDaysBefore = sys.studentApi.reserve("user:u1", slot("R1", 7, 14), "k2", 10);
+            assertEquals("시작일 자리도 이틀 전에는 아직 못 받는다", 400, twoDaysBefore.status());
+            assertTrue(twoDaysBefore.error(), twoDaysBefore.error().startsWith(BookingRuleException.EXAM_NOT_OPEN + ":"));
+            assertTrue(twoDaysBefore.error().contains("12/6부터"));
+
             clock.set(kst(6, 10));
-            ApiResponse<Ticket> startDay = sys.studentApi.reserve("user:u1", slot("R1", 7, 14), "k2", 10);
-            assertEquals("시작일은 전날이 시험 기간이 아니라 당일부터", 400, startDay.status());
-            assertTrue(startDay.error().contains("12/7부터"));
+            ApiResponse<Ticket> startEve = reserve(sys, "u1", slot("R1", 7, 14), "k3", 10);
+            assertEquals("시작일 자리도 하루 전부터 입찰", 202, startEve.status());
+            assertEquals(CreditBettingPolicy.NAME, get(sys, startEve).policyName());
+            assertEquals(ReservationStatus.REQUESTED, get(sys, startEve).status());
 
             clock.set(kst(7, 10));
-            assertEquals(202, reserve(sys, "u1", slot("R1", 7, 14), "k3", 10).status());
+            assertEquals("시작일 당일 남은 자리", 202, reserve(sys, "u2", slot("R2", 7, 14), "k4", 10).status());
             clock.set(kst(9, 10));
-            ApiResponse<Ticket> dayBefore = reserve(sys, "u1", slot("R1", 10, 14), "k4", 10);
+            ApiResponse<Ticket> dayBefore = reserve(sys, "u1", slot("R1", 10, 14), "k5", 10);
             assertEquals(202, dayBefore.status());
             assertEquals("시험 기간 자리는 크레딧 베팅", CreditBettingPolicy.NAME, get(sys, dayBefore).policyName());
+        }
+    }
+
+    @Test
+    public void startDayBidsCloseAtTenPmOnTheEve() throws Exception {
+        MutableClock clock = new MutableClock(kst(1, 10));
+        try (StudyRoomSystem sys = system(clock)) {
+            registerExam(sys, 7, 20);
+            clock.set(kst(6, 21).plusSeconds(3599));
+            ApiResponse<Ticket> last = reserve(sys, "u1", slot("R1", 7, 9), "k1", 30);
+            assertEquals("22시 직전까지는 받는다", 202, last.status());
+
+            clock.set(kst(6, 22));
+            sys.scheduler.tick();
+            sys.awaitQuiescent(5000);
+            assertEquals("22시에 시작일 자리도 한꺼번에 판정", ReservationStatus.CONFIRMED, get(sys, last).status());
+
+            ApiResponse<Ticket> late = sys.studentApi.reserve("user:u2", slot("R2", 7, 9), "k2", 10);
+            assertEquals(400, late.status());
+            assertTrue(late.error(), late.error().startsWith(BookingRuleException.EXAM_BIDDING_CLOSED + ":"));
+
+            clock.set(kst(7, 8));
+            assertEquals("당일 남은 자리는 다시 열린다", 202, reserve(sys, "u2", slot("R2", 7, 9), "k3", 10).status());
+        }
+    }
+
+    @Test
+    public void eveBidOfTheStartDayHoldsCreditsInTheExamPeriodAndIsNotResetOnTheStartDay() throws Exception {
+        MutableClock clock = new MutableClock(kst(1, 10));
+        try (StudyRoomSystem sys = system(clock)) {
+            registerExam(sys, 7, 20);
+            clock.set(kst(6, 10));
+            ApiResponse<Ticket> bid = reserve(sys, "u1", slot("R1", 7, 14), "k1", 30);
+            assertEquals(ReservationStatus.REQUESTED, get(sys, bid).status());
+            assertEquals("전날 입찰은 시험 기간의 크레딧에서 묶인다", 70, sys.credits.balance("u1"));
+            assertEquals(30, sys.credits.held("u1"));
+
+            clock.set(kst(6, 22));
+            sys.scheduler.tick();
+            sys.awaitQuiescent(5000);
+            assertEquals(ReservationStatus.CONFIRMED, get(sys, bid).status());
+            assertEquals(70, sys.credits.balance("u1"));
+
+            clock.set(kst(7, 10));
+            assertEquals("시작일에 한 번 더 초기화되지 않는다", 70, sys.credits.balance("u1"));
         }
     }
 
@@ -283,6 +340,157 @@ public class ExamPeriodTest {
 
             assertEquals(200, sys.adminApi.cancelExamPeriod(ADMIN, id).status());
             assertEquals(0, sys.queryApi.policy("user:u1").body().examPeriods().size());
+        }
+    }
+
+    @Test
+    public void creditPeriodStartsTheDayBeforeTheExamAndTheEarlierPeriodWinsWhenAdjacent() {
+        InMemoryExamPeriodStore store = new InMemoryExamPeriodStore();
+        ExamCreditPeriod period = new ExamCreditPeriod(new SemesterCreditPeriod(), store);
+        store.save(new ExamPeriod("A", LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 9), CreditBettingPolicy.NAME));
+
+        assertEquals("전전날은 아직 학기", "2026-2", period.idOf(kst(5, 23)));
+        assertEquals("exam-A", period.idOf(kst(6, 0)));
+        assertEquals("exam-A", period.idOf(kst(7, 10)));
+        assertEquals("exam-A", period.idOf(kst(9, 23)));
+        assertEquals("2026-2", period.idOf(kst(10, 0)));
+        assertEquals(kst(6, 0), period.startOf(kst(6, 12)));
+        assertEquals(kst(6, 0), period.startOf(kst(8, 12)));
+        assertEquals(kst(10, 0), period.endOf(kst(6, 12)));
+        assertEquals("학기의 끝은 시험 기간 전날 0시로 당겨진다", kst(6, 0), period.endOf(kst(2, 12)));
+
+        // 다음 기간의 전날(12/9)이 앞 기간의 마지막 날이면 앞 기간이 우선한다.
+        store.save(new ExamPeriod("B", LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 12), CreditBettingPolicy.NAME));
+        assertEquals("exam-A", period.idOf(kst(9, 12)));
+        assertEquals("exam-B", period.idOf(kst(10, 0)));
+        assertEquals(kst(10, 0), period.startOf(kst(10, 12)));
+        assertEquals(kst(10, 0), period.endOf(kst(9, 12)));
+        assertEquals(kst(13, 0), period.endOf(kst(11, 12)));
+    }
+
+    @Test
+    public void cancelingAPeriodRefundsHeldBidsAtOnceAndTheCloseTimerDoesNothing() throws Exception {
+        MutableClock clock = new MutableClock(kst(1, 10));
+        try (StudyRoomSystem sys = system(clock)) {
+            String id = registerExam(sys, 7, 20).period().id();
+            clock.set(kst(6, 10));
+            ApiResponse<Ticket> a = reserve(sys, "u1", slot("R1", 7, 14), "k1", 30);
+            ApiResponse<Ticket> b = reserve(sys, "u2", slot("R1", 7, 14), "k2", 40);
+            ApiResponse<Ticket> other = reserve(sys, "u3", slot("R2", 7, 15), "k3", 20);
+            assertEquals(70, sys.credits.balance("u1"));
+            assertEquals(3, sys.repository.count(ReservationStatus.REQUESTED));
+
+            ApiResponse<AdminPolicyApi.ExamPeriodCancellation> res = sys.adminApi.cancelExamPeriod(ADMIN, id);
+            assertEquals(200, res.status());
+            assertEquals("환불한 입찰 수를 알려 준다", 3, res.body().refunded());
+
+            for (ApiResponse<Ticket> t : java.util.List.of(a, b, other)) {
+                assertEquals("마감을 기다리지 않고 바로 취소", ReservationStatus.CANCELED, get(sys, t).status());
+                assertEquals("EXAM_PERIOD_CANCELED", get(sys, t).reason());
+            }
+            assertEquals(100, sys.credits.balance("u1"));
+            assertEquals(100, sys.credits.balance("u2"));
+            assertEquals(100, sys.credits.balance("u3"));
+            assertEquals("보류 크레딧이 남지 않는다", 0, sys.credits.openHoldCount());
+            assertEquals(0, sys.repository.count(ReservationStatus.REQUESTED));
+            for (String u : java.util.List.of("u1", "u2", "u3")) {
+                assertTrue(u + "에게 알린다", sys.notifications.sent().stream().anyMatch(n -> n.userId().equals(u)
+                        && n.event().message().contains("시험 기간이 취소") && n.event().message().contains("돌려")));
+            }
+
+            long notified = sys.notifications.sent().size();
+            clock.set(kst(6, 22));
+            sys.scheduler.tick();
+            sys.awaitQuiescent(5000);
+            assertEquals("나중에 울린 마감 타이머는 아무것도 하지 않는다", ReservationStatus.CANCELED, get(sys, a).status());
+            assertEquals(0, sys.repository.count(ReservationStatus.REJECTED));
+            assertEquals(0, sys.repository.count(ReservationStatus.CONFIRMED));
+            assertEquals(notified, sys.notifications.sent().size());
+            assertEquals(100, sys.credits.balance("u1"));
+
+            assertEquals("없는 기간은 404", 404, sys.adminApi.cancelExamPeriod(ADMIN, id).status());
+        }
+    }
+
+    @Test
+    public void cancelingAPeriodKeepsAlreadyConfirmedSeatsAndOtherPeriodsBids() throws Exception {
+        MutableClock clock = new MutableClock(kst(1, 10));
+        try (StudyRoomSystem sys = system(clock)) {
+            String first = registerExam(sys, 7, 9).period().id();
+            registerExam(sys, 14, 16);
+            clock.set(kst(6, 10));
+            ApiResponse<Ticket> won = reserve(sys, "u1", slot("R1", 7, 14), "k1", 30);
+            clock.set(kst(6, 22));
+            sys.scheduler.tick();
+            sys.awaitQuiescent(5000);
+            assertEquals(ReservationStatus.CONFIRMED, get(sys, won).status());
+
+            clock.set(kst(13, 10));
+            ApiResponse<Ticket> next = reserve(sys, "u2", slot("R1", 14, 14), "k2", 30);
+            assertEquals(ReservationStatus.REQUESTED, get(sys, next).status());
+
+            assertEquals(0, sys.adminApi.cancelExamPeriod(ADMIN, first).body().refunded());
+            assertEquals("확정된 자리는 그대로", ReservationStatus.CONFIRMED, get(sys, won).status());
+            assertEquals("다른 기간의 입찰은 그대로", ReservationStatus.REQUESTED, get(sys, next).status());
+        }
+    }
+
+    @Test
+    public void regularPolicySwitchDoesNotWaitForHeldExamBids() throws Exception {
+        for (String regular : new String[] {FcfsPolicy.NAME, CreditBettingPolicy.NAME}) {
+            String target = regular.equals(FcfsPolicy.NAME) ? CreditBettingPolicy.NAME : FcfsPolicy.NAME;
+            MutableClock clock = new MutableClock(kst(1, 10));
+            try (StudyRoomSystem sys = new StudyRoomSystem(clock, SystemConfig.defaults().withMinPartySize(1)
+                    .withRates(100, 5000).withInitialPolicy(regular)).start()) {
+                registerExam(sys, 7, 20);
+                clock.set(kst(6, 10));
+                ApiResponse<Ticket> bid = reserve(sys, "u1", slot("R1", 7, 14), "k1", 30);
+                assertEquals(ReservationStatus.REQUESTED, get(sys, bid).status());
+
+                long started = System.currentTimeMillis();
+                ApiResponse<String> sw = sys.adminApi.switchPolicy(ADMIN, target);
+                assertEquals(202, sw.status());
+                TestSupport.await(() -> sys.policySwitch.status(sw.body()).orElseThrow().state() == SwitchStatus.State.COMPLETED, 3000);
+                assertTrue("보류된 시험 입찰을 기다리지 않는다", System.currentTimeMillis() - started < 2000);
+                assertEquals(target, sys.policyRegistry.current().name());
+
+                clock.set(kst(6, 22));
+                sys.scheduler.tick();
+                sys.awaitQuiescent(5000);
+                assertEquals("전환 뒤에도 시험 입찰은 달력의 정책으로 판정", ReservationStatus.CONFIRMED, get(sys, bid).status());
+                assertEquals(CreditBettingPolicy.NAME, get(sys, bid).policyName());
+            }
+        }
+    }
+
+    @Test
+    public void regularBidsStillBlockTheSwitchWhileExamBidsDoNot() throws Exception {
+        MutableClock clock = new MutableClock(kst(1, 10));
+        try (StudyRoomSystem sys = new StudyRoomSystem(clock, SystemConfig.defaults().withMinPartySize(1)
+                .withInitialPolicy(CreditBettingPolicy.NAME)).start()) {
+            registerExam(sys, 7, 9);
+            clock.set(kst(6, 10));
+            ApiResponse<Ticket> regular = reserve(sys, "u1", slot("R1", 6, 14), "k1", 20);   // 시험 기간이 아닌 오늘 자리
+            ApiResponse<Ticket> exam = reserve(sys, "u2", slot("R1", 7, 14), "k2", 20);
+            assertEquals(ReservationStatus.REQUESTED, get(sys, regular).status());
+            assertEquals(ReservationStatus.REQUESTED, get(sys, exam).status());
+            ApiResponse<String> sw = sys.adminApi.switchPolicy(ADMIN, FcfsPolicy.NAME);
+            assertEquals(202, sw.status());
+            Thread.sleep(200);
+            assertEquals("평소 정책의 보류가 남아 있으면 기다린다", SwitchStatus.State.REQUESTED, sys.policySwitch.status(sw.body()).orElseThrow().state());
+            assertEquals(ReservationStatus.REQUESTED, get(sys, exam).status());
+        }
+    }
+
+    @Test
+    public void registeringForTomorrowOpensBiddingToday() throws Exception {
+        MutableClock clock = new MutableClock(kst(1, 10));
+        try (StudyRoomSystem sys = system(clock)) {
+            registerExam(sys, 2, 5);
+            ApiResponse<Ticket> bid = reserve(sys, "u1", slot("R1", 2, 14), "k1", 30);
+            assertEquals("내일 시작이면 오늘부터 입찰이 열린다", 202, bid.status());
+            assertEquals(ReservationStatus.REQUESTED, get(sys, bid).status());
+            assertEquals(70, sys.credits.balance("u1"));
         }
     }
 }

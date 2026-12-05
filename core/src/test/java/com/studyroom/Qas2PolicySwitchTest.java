@@ -14,7 +14,6 @@ import com.studyroom.domain.Ticket;
 import org.junit.Test;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -157,10 +156,11 @@ public class Qas2PolicySwitchTest {
 
     @Test
     public void expiredLeaseRecoversAStuckSwitch() {
-        try (StudyRoomSystem sys = new StudyRoomSystem(TestSupport.liveClock(), SystemConfig.defaults().withMinPartySize(1))) {
+        Clock clock = TestSupport.liveClock();
+        try (StudyRoomSystem sys = new StudyRoomSystem(clock, SystemConfig.defaults().withMinPartySize(1))) {
             // 전환기가 DRAINING에서 죽은 상황을 만든다.
             assertTrue(sys.switchState.compareAndSet(SwitchPhase.ACTIVE, SwitchPhase.DRAINING));
-            sys.switchState.setLeaseExpiry(Instant.now().minusSeconds(1));
+            sys.switchState.setLeaseExpiry(clock.instant().minusSeconds(1));
             sys.processor.pause();
 
             assertTrue(sys.policySwitch.recoverIfLeaseExpired());
