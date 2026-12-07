@@ -46,6 +46,8 @@ public class DeadLetterTest {
             Reservation res = sys.repository.findById(id).orElseThrow();
             assertEquals("최대 수신 횟수 뒤에는 처리 실패로 거절한다", ReservationStatus.REJECTED, res.status());
             assertEquals(DeadLetterHandler.PROCESSING_FAILED, res.reason());
+            // 수신자가 거절을 기록한 다음에 DLQ에서 지우므로, 지워질 때까지 기다린 뒤 확인한다.
+            TestSupport.await(() -> sys.queue.deadLetters().isEmpty(), 5000);
             assertEquals("DLQ에 남지 않는다", 0, sys.queue.deadLetters().size());
             TestSupport.await(() -> sys.notifications.count(NotificationEvent.Type.REJECTED) == 1, 5000);
             assertEquals("티켓이 더는 처리 중이 아니다", Ticket.Status.REJECTED,
