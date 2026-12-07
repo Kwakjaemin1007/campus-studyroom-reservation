@@ -95,6 +95,58 @@ export function examPeriodOn(dateKey: string, periods: readonly ExamPeriodInfo[]
 }
 
 /**
+ * 이미 시작한 칸(노쇼로 풀린 자리 등)에 적용하는 정책. 시기와 관계없이 즉시 판정(선착순)이다.
+ * 서버 PolicyRegistry.resolve 와 같은 규칙(11/26 결정)이며, 정책 이름을 아는 곳은 화면이 아니라 여기 한 곳이다.
+ */
+export const STARTED_SLOT_POLICY: PolicyName = 'FCFS';
+
+export interface SlotPolicyInput {
+  /** GET /policy 에서 읽은 정책 정보. 아직 못 읽었으면 null */
+  readonly status: PolicyStatus | null;
+  /** 자리 날짜 'YYYY-MM-DD'(KST) */
+  readonly dateKey: string;
+  /** 고른 칸의 시작 시각. 칸을 고르기 전이면 null */
+  readonly startsAt: Date | null;
+  /** 지금 시각(ms) */
+  readonly nowMs: number;
+}
+
+export interface SlotPolicy {
+  /** 이 자리에 적용되는 정책. 정책 정보를 못 읽었으면 null */
+  readonly policy: ActivePolicy | null;
+  /** 판정 시점. 서버가 안 알려 주면 null (그때는 UI 모듈의 값을 쓴다) */
+  readonly timing: AllocationTiming | null;
+  /** 그 날짜가 속한 시험 기간. 없으면 null */
+  readonly examPeriod: ExamPeriodInfo | null;
+  /** 이미 시작한 칸이면 true */
+  readonly started: boolean;
+}
+
+/**
+ * 그 자리에 적용되는 정책을 정한다. 화면은 이 결과만 그리고 정책 이름으로 분기하지 않는다.
+ * 우선순위: 이미 시작한 칸(선착순) > 시험 기간(그 기간의 정책) > 평소 정책.
+ * 서버가 슬롯별 적용 정책을 내려주지 않으므로(GET /policy 는 평소 정책과 시험 기간 목록만 준다) 같은 규칙을 여기서 계산한다.
+ */
+export function resolveSlotPolicy(input: SlotPolicyInput): SlotPolicy {
+  const { status, dateKey, startsAt, nowMs } = input;
+  const examPeriod = examPeriodOn(dateKey, status?.examPeriods ?? []);
+  const started = startsAt !== null && startsAt.getTime() <= nowMs;
+  if (!status) return { policy: null, timing: null, examPeriod, started };
+  const version = status.policy.version;
+  if (started) return { policy: { name: STARTED_SLOT_POLICY, version }, timing: 'IMMEDIATE', examPeriod, started };
+  if (examPeriod) return { policy: { name: examPeriod.policy, version }, timing: examPeriod.timing, examPeriod, started };
+  return { policy: status.policy, timing: status.timing, examPeriod, started };
+}
+
+/**
+ * 시험 기간 등록 폼의 기본 정책. 등록된 정책 목록에서 평소 정책과 다른 첫 항목(시험 기간은 보통 평소와 다른 정책을 쓴다),
+ * 없으면 첫 항목. 목록이 비어 있으면 null. 정책 이름을 코드에 적지 않고 목록에서 고른다.
+ */
+export function defaultExamPolicy(available: readonly PolicyName[], current: PolicyName | null): PolicyName | null {
+  return available.find((p) => p !== current) ?? available[0] ?? null;
+}
+
+/**
  * 시험 기간 자리를 지금 신청할 수 있는지 미리 알려 주는 문구(판단은 서버가 한다. 서버 BookingRules 와 같은 규칙).
  * 하루 전부터 운영 종료(22시)까지 입찰(시작일 자리도 같다), 당일에는 남은 자리를 받는다. 신청할 수 있으면 null.
  */

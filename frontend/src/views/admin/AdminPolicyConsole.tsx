@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { watchSwitch } from '@/api';
 import { BUILDINGS, CLOSE_HOUR, OPEN_HOUR, openHours } from '@/catalog/campusCatalog';
 import { toApiError, type ApiError } from '@/domain/errors';
-import type { PolicyName, SwitchProgress } from '@/domain/policy';
+import { defaultExamPolicy, type PolicyName, type SwitchProgress } from '@/domain/policy';
 import type { Session } from '@/domain/session';
 import { usePolling } from '@/hooks/usePolling';
 import { kstDateKey, kstDayLabel, kstSlotStart } from '@/lib/time';
 import { policyUIRegistry } from '@/policy-ui';
+import { pendingSwitch } from '@/state/pendingSwitch';
 import { api } from '@/services';
 
 const TIMING_COPY = {
@@ -50,13 +51,39 @@ export function AdminPolicyConsole({ session }: { session: Session }) {
   const [progress, setProgress] = useState<SwitchProgress | null>(null);
   const [watchError, setWatchError] = useState<ApiError | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  const [watchTimedOut, setWatchTimedOut] = useState(false);
   const stopWatch = useRef<(() => void) | null>(null);
   useEffect(() => () => stopWatch.current?.(), []);
+
+  const refreshPolicy = policyPoll.refresh;
+  const adminId = session.userId;
+
+  /** 전환 번호 하나를 지켜보기 시작한다. 번호는 새로고침 뒤에도 이어 보도록 저장한다. */
+  const startWatch = useCallback(
+    (switchId: string) => {
+      stopWatch.current?.();
+      setWatchTimedOut(false);
+      pendingSwitch.save(adminId, switchId);
+      stopWatch.current = watchSwitch(api.adminPolicy, switchId, (event) => {
+        if (event.progress) setProgress(event.progress);
+        setWatchError(event.lastError);
+        setWatchTimedOut(event.timedOut);
+        if (event.progress?.done || event.gone) pendingSwitch.clear(adminId);
+        if (event.progress?.done) refreshPolicy();
+      });
+    },
+    [adminId, refreshPolicy],
+  );
+
+  // 새로고침 뒤에는 저장해 둔 전환 번호로 진행 카드를 이어 간다.
+  useEffect(() => {
+    const saved = pendingSwitch.load(adminId);
+    if (saved) startWatch(saved);
+  }, [adminId, startWatch]);
 
   const modules = policyUIRegistry.list();
   const inFlight = requesting || (progress !== null && !progress.done) || (status?.phase != null && status.phase !== 'ACTIVE');
   const canRequest = target !== null && target !== current?.name && !inFlight;
-  const refreshPolicy = policyPoll.refresh;
 
   async function requestSwitch() {
     if (!canRequest || target === null) return;
@@ -66,12 +93,7 @@ export function AdminPolicyConsole({ session }: { session: Session }) {
     setProgress(null);
     try {
       const { switchId } = await api.adminPolicy.requestSwitch(target);
-      stopWatch.current?.();
-      stopWatch.current = watchSwitch(api.adminPolicy, switchId, (event) => {
-        if (event.progress) setProgress(event.progress);
-        setWatchError(event.lastError);
-        if (event.progress?.done) refreshPolicy();
-      });
+      startWatch(switchId);
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -170,11 +192,15 @@ export function AdminPolicyConsole({ session }: { session: Session }) {
           </div>
         </section>
 
-        <ExamPeriodPanel policies={modules.map((m) => ({ policy: m.policy, label: m.label }))} onChanged={refreshPolicy} />
+        <ExamPeriodPanel
+          policies={modules.map((m) => ({ policy: m.policy, label: m.label }))}
+          currentPolicy={current?.name ?? null}
+          onChanged={refreshPolicy}
+        />
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
-        <SwitchTracker progress={progress} watchError={watchError} />
+        <SwitchTracker progress={progress} watchError={watchError} timedOut={watchTimedOut} />
         <OccupancyPanel adminId={session.userId} />
       </div>
     </main>
@@ -187,15 +213,19 @@ export function AdminPolicyConsole({ session }: { session: Session }) {
  */
 function ExamPeriodPanel({
   policies,
+  currentPolicy,
   onChanged,
 }: {
   policies: readonly { policy: PolicyName; label: string }[];
+  currentPolicy: PolicyName | null;
   onChanged: () => void;
 }) {
   const listPoll = usePolling((signal) => api.adminPolicy.listExamPeriods({ signal }), { intervalMs: 10000, key: 'exam' });
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
-  const [policy, setPolicy] = useState<PolicyName>('CREDIT_BETTING');
+  // 고르기 전에는 등록된 정책 목록에서 기본값을 정한다(정책 이름을 화면에 적지 않는다).
+  const [picked, setPicked] = useState<PolicyName | null>(null);
+  const policy = picked ?? defaultExamPolicy(policies.map((p) => p.policy), currentPolicy);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -203,7 +233,7 @@ function ExamPeriodPanel({
   const refreshList = listPoll.refresh;
 
   async function register() {
-    if (!start || !end || end < start) return;
+    if (!start || !end || end < start || policy === null) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -280,7 +310,7 @@ function ExamPeriodPanel({
         </label>
         <label className="flex flex-col gap-1 text-xs text-sub">
           정책
-          <select className="field-input h-10" value={policy} onChange={(e) => setPolicy(e.target.value)}>
+          <select className="field-input h-10" value={policy ?? ''} onChange={(e) => setPicked(e.target.value)}>
             {policies.map((p) => (
               <option key={p.policy} value={p.policy}>
                 {p.label}
@@ -292,7 +322,7 @@ function ExamPeriodPanel({
           type="button"
           className="btn-primary h-10 px-4"
           onClick={() => void register()}
-          disabled={busy || !start || !end || end < start}
+          disabled={busy || !start || !end || end < start || policy === null}
         >
           {busy ? '등록하는 중' : '등록'}
         </button>
@@ -313,7 +343,15 @@ function ExamPeriodPanel({
   );
 }
 
-function SwitchTracker({ progress, watchError }: { progress: SwitchProgress | null; watchError: ApiError | null }) {
+function SwitchTracker({
+  progress,
+  watchError,
+  timedOut,
+}: {
+  progress: SwitchProgress | null;
+  watchError: ApiError | null;
+  timedOut: boolean;
+}) {
   const reached = progress ? stepIndex(progress.state) : -1;
   const failed = progress?.state === 'FAILED';
 
@@ -363,8 +401,17 @@ function SwitchTracker({ progress, watchError }: { progress: SwitchProgress | nu
       ) : (
         <p className="banner-warn m-0">전환하는 중입니다. 새 신청의 배정이 잠시 미뤄질 수 있습니다.</p>
       )}
-      {watchError && progress && !progress.done ? (
-        <p className="m-0 text-xs text-warn">진행 상태를 읽지 못했습니다. 자동으로 다시 확인하는 중입니다.</p>
+      {timedOut && progress && !progress.done ? (
+        <p className="banner-warn m-0" role="alert">
+          오래 걸려 이 화면의 자동 확인을 멈췄습니다. 전환은 서버에서 계속 진행 중일 수 있으니, 위의 평소 정책 항목이
+          바뀌는지 확인하세요. 화면을 새로고침하면 다시 확인합니다.
+        </p>
+      ) : watchError && progress && !progress.done ? (
+        <p className="m-0 text-xs text-warn">
+          {watchError.kind === 'rate_limited'
+            ? '요청이 몰려 진행 상태를 잠시 쉬었다가 다시 읽습니다.'
+            : '진행 상태를 읽지 못했습니다. 자동으로 다시 확인하는 중입니다.'}
+        </p>
       ) : null}
     </section>
   );

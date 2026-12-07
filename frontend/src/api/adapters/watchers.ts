@@ -1,4 +1,5 @@
 import { sleep } from '@/api/http/retry';
+import { browserPageActivity, sleepOrResume, waitUntilActive, type PageActivity } from './pageActivity';
 import type { AdminPolicyGateway, QueueGateway, ReservationGateway } from '@/api/ports';
 import { toApiError, type ApiError } from '@/domain/errors';
 import type { SwitchProgress } from '@/domain/policy';
@@ -46,6 +47,10 @@ export interface TicketWatchOptions {
   /** CONFIRMED 뒤에도 계속 볼지. 입실(CHECKED_IN)과 노쇼 해제(CANCELED)를 잡으려면 true */
   readonly keepWatchingConfirmed?: boolean;
   readonly now?: () => number;
+  /** 탭 가림/오프라인 판정. 테스트에서 바꿔 끼운다 */
+  readonly activity?: PageActivity;
+  /** 테스트에서 바꿔 끼운다 */
+  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
 /** 즉시 판정 정책용: 처음엔 촘촘히, 점점 느리게 */
@@ -67,8 +72,12 @@ export function watchTicket(
   const confirmedIntervalMs = options.confirmedIntervalMs ?? 5000;
   const maxWaitMs = options.maxWaitMs ?? 15 * 60_000;
   const now = options.now ?? Date.now;
+  const activity = options.activity ?? browserPageActivity;
+  const sleepFn = options.sleep ?? sleep;
   const controller = new AbortController();
   const startedAt = now();
+  /** 탭이 가려져 있던(조회를 쉰) 시간. 시간 초과 판정에서 뺀다 */
+  let pausedMs = 0;
 
   void (async () => {
     let ticket: TicketView = { ticketId, phase: 'QUEUED', reasonCode: null, settled: false };
@@ -95,7 +104,7 @@ export function watchTicket(
       if (controller.signal.aborted) return;
 
       const status = trackedStatusOf(ticket, detail);
-      const waitedMs = now() - startedAt;
+      const waitedMs = now() - startedAt - pausedMs;
       const confirmed = ticket.phase === 'CONFIRMED';
       const finished = ticket.settled || isFinalStatus(status) || (confirmed && !options.keepWatchingConfirmed);
       const timedOut = !finished && status === 'QUEUED' && waitedMs >= maxWaitMs;
@@ -104,11 +113,18 @@ export function watchTicket(
 
       const base = confirmed ? confirmedIntervalMs : (intervals[Math.min(round, intervals.length - 1)] ?? 2500);
       const delay = lastError?.kind === 'rate_limited' ? (lastError.retryAfterMs ?? 1000) : base;
+      // 기다리는 동안 탭이 보이게 되거나 온라인이 되면 바로 다시 읽는다. 가려져 있으면 보일 때까지 조회하지 않는다.
+      const sleepStart = now();
       try {
-        await sleep(delay, controller.signal);
+        await sleepOrResume(delay, controller.signal, activity, sleepFn);
+        if (activity.paused()) {
+          await waitUntilActive(activity, controller.signal);
+          pausedMs += Math.max(0, now() - sleepStart - delay);
+        }
       } catch {
         return;
       }
+      if (controller.signal.aborted) return;
     }
   })();
 
@@ -119,25 +135,62 @@ export interface SwitchWatchEvent {
   readonly progress: SwitchProgress | null;
   readonly stale: boolean;
   readonly lastError: ApiError | null;
+  /** 제한 시간 안에 끝나지 않아 조회를 멈췄으면 true. 전환은 서버에서 계속 진행 중일 수 있다 */
+  readonly timedOut: boolean;
+  /** 서버가 그 전환 번호를 모르거나(404) 권한이 없어 더 볼 수 없으면 true */
+  readonly gone: boolean;
 }
 
-/** 전환 요청 한 건을 COMPLETED/FAILED 까지 지켜본다. 전환은 보통 1초 안에 끝나므로 촘촘히 본다. */
+/** 전환 요청 하나를 기다리는 기본 한도: 입찰 접수 창(기본 10분) + 배정 마무리 시간 + 여유 */
+export const SWITCH_WATCH_MAX_WAIT_MS = 20 * 60_000;
+
+export interface SwitchWatchOptions {
+  /** 첫 조회 간격(ms). 상태가 안 바뀌면 점점 늘린다 */
+  readonly intervalMs?: number;
+  /** 늘어나는 간격의 상한(ms) */
+  readonly maxIntervalMs?: number;
+  /** 오류가 계속될 때 간격의 상한(ms) */
+  readonly maxBackoffMs?: number;
+  /** 이 시간 안에 끝나지 않으면 멈추고 timedOut 으로 알린다 */
+  readonly maxWaitMs?: number;
+  readonly now?: () => number;
+  readonly activity?: PageActivity;
+  readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** 0~1. 테스트에서 바꿔 끼운다 */
+  readonly random?: () => number;
+}
+
+/**
+ * 전환 요청 한 건을 COMPLETED/FAILED 까지 지켜본다.
+ * 전환은 보통 1초 안에 끝나지만, 입찰을 모으는 중이면 접수 창이 닫힐 때까지(10분 안팎) REQUESTED/DRAINING 에 머문다.
+ * 그래서 처음엔 촘촘히 보다가 간격을 늘리고, 오류는 지수 백오프, 429 는 Retry-After 를 따르며,
+ * 한도를 넘기면 조용히 멈추지 않고 timedOut 으로 알린다. 탭이 가려져 있으면 조회를 쉰다.
+ */
 export function watchSwitch(
   adminPolicy: AdminPolicyGateway,
   switchId: string,
   listener: (event: SwitchWatchEvent) => void,
-  options: { intervalMs?: number; maxWaitMs?: number; now?: () => number } = {},
+  options: SwitchWatchOptions = {},
 ): () => void {
-  const intervalMs = options.intervalMs ?? 250;
-  const maxWaitMs = options.maxWaitMs ?? 60_000;
+  const baseMs = options.intervalMs ?? 250;
+  const maxIntervalMs = options.maxIntervalMs ?? 3000;
+  const maxBackoffMs = options.maxBackoffMs ?? 15_000;
+  const maxWaitMs = options.maxWaitMs ?? SWITCH_WATCH_MAX_WAIT_MS;
   const now = options.now ?? Date.now;
+  const activity = options.activity ?? browserPageActivity;
+  const sleepFn = options.sleep ?? sleep;
+  const random = options.random ?? Math.random;
   const controller = new AbortController();
   const startedAt = now();
+  let pausedMs = 0;
 
   void (async () => {
     let progress: SwitchProgress | null = null;
+    let quietRounds = 0;
+    let errorRounds = 0;
     while (!controller.signal.aborted) {
       let lastError: ApiError | null = null;
+      const before = progress?.state ?? null;
       try {
         progress = await adminPolicy.getSwitchProgress(switchId, { signal: controller.signal });
       } catch (e) {
@@ -145,10 +198,33 @@ export function watchSwitch(
         if (lastError.kind === 'aborted') return;
       }
       if (controller.signal.aborted) return;
-      listener({ progress, stale: lastError !== null, lastError });
-      if (progress?.done || now() - startedAt >= maxWaitMs) return;
+
+      const gone = lastError?.kind === 'not_found' || lastError?.kind === 'forbidden' || lastError?.kind === 'unauthorized';
+      const timedOut = !progress?.done && !gone && now() - startedAt - pausedMs >= maxWaitMs;
+      listener({ progress, stale: lastError !== null, lastError, timedOut, gone });
+      if (progress?.done || timedOut || gone) return;
+
+      let delay: number;
+      if (lastError) {
+        errorRounds++;
+        // 429 는 서버가 알려 준 시간(Retry-After)만큼, 그 밖의 오류는 지수 백오프(+지터).
+        delay =
+          lastError.kind === 'rate_limited'
+            ? Math.min(lastError.retryAfterMs ?? 1000, 60_000)
+            : Math.min(baseMs * 2 ** errorRounds, maxBackoffMs) * (0.8 + random() * 0.4);
+      } else {
+        errorRounds = 0;
+        quietRounds = progress?.state === before ? quietRounds + 1 : 0;
+        delay = Math.min(baseMs * 1.5 ** quietRounds, maxIntervalMs);
+      }
+
+      const sleepStart = now();
       try {
-        await sleep(intervalMs, controller.signal);
+        await sleepOrResume(delay, controller.signal, activity, sleepFn);
+        if (activity.paused()) {
+          await waitUntilActive(activity, controller.signal);
+          pausedMs += Math.max(0, now() - sleepStart - delay);
+        }
       } catch {
         return;
       }

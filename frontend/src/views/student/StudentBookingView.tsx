@@ -5,7 +5,7 @@ import { slotKey, type SlotRef, type TicketView, type TrackedStatus } from '@/do
 import type { Session } from '@/domain/session';
 import { useNow } from '@/hooks/useNow';
 import { isLimitReached, usageOnDay, type UsageEntry } from '@/domain/dailyLimit';
-import { examBookingHint, examPeriodOn } from '@/domain/policy';
+import { examBookingHint, resolveSlotPolicy } from '@/domain/policy';
 import { usePolling } from '@/hooks/usePolling';
 import { kstDateKey, kstDayLabel, kstSlotStart, shiftDateKey } from '@/lib/time';
 import { policyUIRegistry } from '@/policy-ui';
@@ -55,21 +55,12 @@ export function StudentBookingView({ session }: { session: Session }) {
     key: session.userId,
   });
   const policyStatus = policyPoll.data?.supported ? policyPoll.data.value : null;
-  const basePolicy = policyStatus?.policy ?? null;
-  // 자리 날짜로 정책을 고른다: 시험 기간 날짜면 그 기간의 정책(크레딧 베팅), 아니면 평소 정책.
-  const examPeriods = policyStatus?.examPeriods ?? [];
-  const exam = examPeriodOn(dateKey, examPeriods);
-  // 단, 이미 시작한 칸(노쇼로 풀린 자리 등)은 시기와 관계없이 선착순이다(11/26 결정, 백엔드 PolicyRegistry.resolve).
-  const lateSeat = selected !== null && selected.startsAt.getTime() <= now;
-  const policy = !basePolicy
-    ? basePolicy
-    : lateSeat
-      ? { name: 'FCFS', version: basePolicy.version }
-      : exam
-        ? { name: exam.policy, version: basePolicy.version }
-        : basePolicy;
+  // 자리 날짜와 칸의 시작 시각으로 적용 정책을 정한다(규칙은 domain/policy.ts 한 곳).
+  const slotPolicy = resolveSlotPolicy({ status: policyStatus, dateKey, startsAt: selected?.startsAt ?? null, nowMs: now });
+  const exam = slotPolicy.examPeriod;
+  const policy = slotPolicy.policy;
   const { module } = policyUIRegistry.resolve(policy?.name);
-  const timing = (lateSeat ? 'IMMEDIATE' : exam ? exam.timing : policyStatus?.timing) ?? module.timing;
+  const timing = slotPolicy.timing ?? module.timing;
   const closeHour = policyStatus?.closeHour ?? CLOSE_HOUR;
   const collectWindowMinutes = policyStatus?.collectWindowSeconds
     ? Math.max(1, Math.round(policyStatus.collectWindowSeconds / 60))
@@ -201,7 +192,7 @@ export function StudentBookingView({ session }: { session: Session }) {
   const selectedPlace = selected ? findRoom(selected.roomId) : undefined;
   const policyLabel = policy ? policyUIRegistry.labelOf(policy.name) : null;
   const bookingHint = examBookingHint(dateKey, today, new Date(now), exam, kstSlotStart(today, closeHour));
-  const nextExam = examPeriods[0] ?? null;
+  const nextExam = policyStatus?.examPeriods[0] ?? null;
 
   return (
     <div className="flex min-h-0 flex-1">

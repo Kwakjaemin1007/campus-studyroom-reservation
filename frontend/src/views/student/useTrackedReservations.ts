@@ -10,7 +10,7 @@ export interface TrackedReservations {
   readonly refresh: (ticketId: string) => void;
 }
 
-/** 큐 대기가 이보다 길어지면 조회를 멈춘다. 서버가 재시작되어 번호표를 잃어버린 경우다. */
+/** 큐 대기가 이보다 길어지면 조회를 멈춘다(탭이 가려진 시간은 세지 않는다). 처리가 크게 밀렸거나 서버가 번호표를 잃은 경우다. */
 const QUEUED_MAX_WAIT_MS = 60_000;
 
 /**
