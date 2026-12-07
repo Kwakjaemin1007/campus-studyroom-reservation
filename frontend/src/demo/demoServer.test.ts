@@ -387,6 +387,31 @@ describe('시험 기간 (11/25 결정, 백엔드 ExamPeriodTest 와 같은 규�
     expect(back.supported && back.value).toMatchObject({ available: 100, held: 0 });
   });
 
+  it('크레딧은 시험 기간마다(시작 하루 전 0시부터) 초기화되고, 갱신 시각은 그 기간이 끝나는 때다 (백엔드 ExamCreditPeriod)', async () => {
+    const { api, as, tick } = setup();
+    as('admin:root');
+    await api.adminPolicy.registerExamPeriod({ start: '2026-11-20', end: '2026-11-22', policy: 'CREDIT_BETTING' });
+    await api.adminPolicy.registerExamPeriod({ start: '2026-11-27', end: '2026-11-29', policy: 'CREDIT_BETTING' });
+
+    tick(msUntil('2026-11-19T10:00:00+09:00'));
+    as('user:a:0');
+    const bid = await api.reservations.reserve({ slot: at('2026-11-20', 14), bidAmount: 30, companions: mate() });
+    tick(msUntil('2026-11-19T22:00:00+09:00') - msUntil('2026-11-19T10:00:00+09:00'));
+    expect((await api.reservations.getDetail(bid.ticketId))?.status).toBe('CONFIRMED');
+    const spent = await api.credits.getBalance();
+    expect(spent.supported && spent.value.available).toBe(70);
+    // 첫 기간은 11/22까지라서 갱신은 11/23 0시(한국 시각)다. 학기 끝(2027-03-01)이 아니다.
+    expect(spent.supported && spent.value.renewsAt?.toISOString()).toBe('2026-11-22T15:00:00.000Z');
+
+    // 시험 기간이 끝나 학기 단위로 돌아오면 다시 초기화되고(백엔드는 기간 이름이 바뀌면 초기화), 다음 기간(11/27 시작, 입찰은 11/26 0시부터)에도 초기화된다
+    tick(msUntil('2026-11-25T10:00:00+09:00') - msUntil('2026-11-19T22:00:00+09:00'));
+    const between = await api.credits.getBalance();
+    expect(between.supported && between.value.available).toBe(100);
+    tick(msUntil('2026-11-26T10:00:00+09:00') - msUntil('2026-11-25T10:00:00+09:00'));
+    const renewed = await api.credits.getBalance();
+    expect(renewed.supported && renewed.value.available).toBe(100);
+  });
+
   it('운영 시간 밖 자리는 받지 않는다', async () => {
     const { api, as } = setup();
     as('user:a:0');

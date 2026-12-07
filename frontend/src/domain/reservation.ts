@@ -110,8 +110,12 @@ export interface ReservationDetail {
 export type TrackedStatus = 'QUEUED' | ReservationStatus;
 
 export function trackedStatusOf(ticket: TicketView, detail: ReservationDetail | null): TrackedStatus {
-  if (detail) return detail.status;
-  return ticket.phase;
+  if (!detail) return ticket.phase;
+  // 번호표는 이미 끝났는데(거절·취소) 상세가 아직 끝나지 않은 값이면 상세가 옛것이다(상세 조회만 실패했을 때).
+  // 번호표가 확정인데 상세가 접수 중인 경우도 같다. 이때는 더 새로운 번호표를 따른다.
+  if (ticket.settled && !isFinalStatus(detail.status)) return ticket.phase;
+  if (ticket.phase === 'CONFIRMED' && detail.status === 'REQUESTED') return ticket.phase;
+  return detail.status;
 }
 
 /** 더 바뀌지 않는 단계인가 */

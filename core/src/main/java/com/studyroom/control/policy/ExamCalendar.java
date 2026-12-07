@@ -61,12 +61,13 @@ public final class ExamCalendar implements IExamCalendar {
         LocalDate today = CampusTime.dayOf(clock.instant());
         if (!start.isAfter(today)) throw new IllegalArgumentException("시험 기간은 내일 이후로 등록할 수 있습니다");
         ExamPeriod period = new ExamPeriod("EX-" + UUID.randomUUID().toString().substring(0, 8), start, end, policy);
-        for (ExamPeriod p : store.all()) {
-            if (p.overlaps(period)) {
-                throw new IllegalArgumentException("이미 등록된 시험 기간(" + p.start() + "~" + p.end() + ")과 겹칩니다");
-            }
-        }
         underWriteLock(() -> {
+            // 겹침 검사는 쓰기 락 안에서 한다. 밖에서 하면 겹치는 두 등록이 동시에 검사를 통과해 둘 다 저장된다.
+            for (ExamPeriod p : store.all()) {
+                if (p.overlaps(period)) {
+                    throw new IllegalArgumentException("이미 등록된 시험 기간(" + p.start() + "~" + p.end() + ")과 겹칩니다");
+                }
+            }
             store.save(period);
             registry.bumpVersion();
         });

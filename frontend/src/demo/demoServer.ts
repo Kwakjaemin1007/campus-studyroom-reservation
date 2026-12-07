@@ -427,7 +427,7 @@ export class DemoBackend {
         body: {
           balance: this.balance(s, who.userId),
           held: this.held(s, who.userId),
-          renewsAt: new Date(creditPeriodOf(this.opts.now()).renewsAtMs).toISOString(),
+          renewsAt: new Date(this.creditPeriod(s).renewsAtMs).toISOString(),
         },
       };
     }
@@ -949,9 +949,29 @@ export class DemoBackend {
 
   /* ───────── 크레딧 장부 (CreditLedger) ───────── */
 
+  /**
+   * 지금 크레딧이 속한 갱신 기간. 백엔드 ExamCreditPeriod 와 같다: 시험 기간 안(또는 시작일 하루 전)이면 그 기간이
+   * 하나의 갱신 단위이고, 그 밖에는 학기다. 갱신 시각은 그 기간이 끝나는 때(시험 기간 밖이면 학기 끝과 다음 시험 기간 시작 중 빠른 쪽).
+   * 앞 기간의 마지막 날이 다음 기간의 전날과 겹치면 앞 기간이 우선한다.
+   */
+  private creditPeriod(s: State): { id: string; renewsAtMs: number } {
+    const nowMs = this.opts.now();
+    const day = kstDateKeyOf(nowMs);
+    const exams = s.exams ?? [];
+    const exam = this.examOn(s, day) ?? exams.find((p) => shiftKey(p.start, -1) === day) ?? null;
+    if (exam) return { id: `exam-${exam.id}`, renewsAtMs: kstMs(shiftKey(exam.end, 1), 0) };
+    const semester = creditPeriodOf(nowMs);
+    let end = semester.renewsAtMs;
+    for (const p of exams) {
+      const first = this.examOn(s, shiftKey(p.start, -1)) ? kstMs(p.start, 0) : kstMs(shiftKey(p.start, -1), 0);
+      if (first > nowMs && first < end) end = first;
+    }
+    return { id: semester.id, renewsAtMs: end };
+  }
+
   /** 현재 학기의 잔액. 처음이거나 학기가 바뀌었으면 지급량으로 (다시) 만든다. 남은 잔액은 이월하지 않는다 */
   private balance(s: State, userId: string): number {
-    const period = creditPeriodOf(this.opts.now()).id;
+    const period = this.creditPeriod(s).id;
     if (s.balances[userId] === undefined || s.balancePeriods[userId] !== period) {
       s.balances[userId] = this.opts.initialCredits;
       s.balancePeriods[userId] = period;
@@ -960,7 +980,7 @@ export class DemoBackend {
   }
 
   private held(s: State, userId: string): number {
-    const period = creditPeriodOf(this.opts.now()).id;
+    const period = this.creditPeriod(s).id;
     return Object.values(s.holds)
       .filter((h) => h.userId === userId && h.period === period)
       .reduce((n, h) => n + h.amount, 0);
@@ -968,7 +988,7 @@ export class DemoBackend {
 
   /** 구성원 전원의 몫을 보류한다. 한 명이라도 모자라면 이미 묶은 몫을 돌려주고 false */
   private reserveCredits(s: State, id: string, party: readonly Member[]): boolean {
-    const period = creditPeriodOf(this.opts.now()).id;
+    const period = this.creditPeriod(s).id;
     for (const m of party) {
       if (m.bid === 0) continue;
       const key = `${id}|${m.userId}`;
@@ -986,7 +1006,7 @@ export class DemoBackend {
 
   /** 보류를 풀고 각자 (자기 몫 - 자기 부담분)을 돌려준다. 지난 학기 몫은 돌려주지 않는다 */
   private release(s: State, id: string, owedOf: (userId: string) => number): void {
-    const period = creditPeriodOf(this.opts.now()).id;
+    const period = this.creditPeriod(s).id;
     for (const [key, h] of Object.entries(s.holds)) {
       if (h.reservationId !== id) continue;
       delete s.holds[key];
