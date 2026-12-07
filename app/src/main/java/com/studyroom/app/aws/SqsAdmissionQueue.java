@@ -26,11 +26,17 @@ public final class SqsAdmissionQueue implements IAdmissionQueue {
     private final SqsClient sqs;
     private final String queueUrl;
     private final ObjectMapper json;
+    private final int nackBackoffSeconds;
 
     public SqsAdmissionQueue(SqsClient sqs, String queueUrl, ObjectMapper json) {
+        this(sqs, queueUrl, json, 2);
+    }
+
+    public SqsAdmissionQueue(SqsClient sqs, String queueUrl, ObjectMapper json, int nackBackoffSeconds) {
         this.sqs = sqs;
         this.queueUrl = queueUrl;
         this.json = json;
+        this.nackBackoffSeconds = Math.max(nackBackoffSeconds, 0);
     }
 
     @Override
@@ -74,8 +80,11 @@ public final class SqsAdmissionQueue implements IAdmissionQueue {
 
     @Override
     public void nack(QueueMessage message) {
-        // 가시성 제한을 0으로 돌려 바로 다시 전달되게 한다.
-        sqs.changeMessageVisibility(b -> b.queueUrl(queueUrl).receiptHandle(message.receiptHandle()).visibilityTimeout(0));
+        // 0으로 돌리면 일시 오류 때 수 ms 안에 수신 횟수를 다 써서 DLQ로 가 버린다.
+        // 수신 횟수에 따라 2배씩 늘려(기본 2초, 4초, 8초... 최대 30초) 잠깐 쉬었다 다시 받게 한다.
+        int exp = Math.min(Math.max(message.receiveCount() - 1, 0), 4);
+        int backoff = Math.min(nackBackoffSeconds << exp, 30);
+        sqs.changeMessageVisibility(b -> b.queueUrl(queueUrl).receiptHandle(message.receiptHandle()).visibilityTimeout(backoff));
     }
 
     @Override

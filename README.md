@@ -277,6 +277,7 @@ core/src/main/java/com/studyroom
 ```
 
 - `app/build.gradle`의 라이브러리 버전 (Spring Boot 3.3.5, AWS SDK BOM 2.29.0, Redisson 3.37.0)
+- `AwsConfig`의 `ApacheHttpClient` 연결 풀 설정과 Redisson 제한 시간 설정(`app/build.gradle`에 `apache-client`를 명시), `ApiExceptionHandler`의 예외 import
 - `SqsAdmissionQueue`의 `messageSystemAttributeNames`, `EventBridgeDelayedMessageScheduler`의 `createSchedule` 호출
 - `RedisPolicyStores`의 `RBucket.setIfAbsent`, `compareAndSet`
 

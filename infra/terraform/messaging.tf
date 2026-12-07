@@ -1,5 +1,5 @@
 # 접수 큐(FIFO 고처리량) + DLQ, 지연 메시지 큐(표준) + DLQ, EventBridge Scheduler 그룹과 역할.
-# maxReceiveCount는 코어 SystemConfig.defaults()의 3과 같다.
+# maxReceiveCount는 코어 SystemConfig.defaults()의 3과 같다. 앱에서 바꾸려면 studyroom.max-receive-count를 같은 값으로 맞춘다.
 
 locals {
   max_receive_count = 3
@@ -38,8 +38,9 @@ resource "aws_sqs_queue" "timer_dlq" {
 }
 
 resource "aws_sqs_queue" "timer" {
-  name                       = "${var.name_prefix}-timer"
-  visibility_timeout_seconds = 30
+  name = "${var.name_prefix}-timer"
+  # 앱이 한 번에 받은 10건을 스레드 몇 개로 나눠 처리한다. 느린 SLOT_CLOSE가 있어도 중복 전달되지 않게 넉넉히 둔다.
+  visibility_timeout_seconds = 120
 
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.timer_dlq.arn

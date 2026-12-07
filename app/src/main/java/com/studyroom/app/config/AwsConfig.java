@@ -58,10 +58,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -87,20 +89,34 @@ public class AwsConfig {
 
     // ---- AWS 클라이언트 (리전과 자격 증명은 기본 공급자 체인에서 읽는다) ----
 
-    @Bean(destroyMethod = "close")
-    SqsClient sqsClient() {
-        return SqsClient.create();
+    /** 동시 요청이 몰릴 때 연결 대기로 막히지 않도록 연결 풀을 키운 HTTP 클라이언트 설정. */
+    private static ApacheHttpClient.Builder httpClient(StudyRoomProperties.Aws aws) {
+        return ApacheHttpClient.builder()
+                .maxConnections(aws.getHttpMaxConnections())
+                .connectionAcquisitionTimeout(Duration.ofMillis(aws.getHttpConnectionAcquisitionTimeoutMillis()));
     }
 
     @Bean(destroyMethod = "close")
-    SchedulerClient schedulerClient() {
-        return SchedulerClient.create();
+    SqsClient sqsClient(StudyRoomProperties props) {
+        return SqsClient.builder().httpClientBuilder(httpClient(props.getAws())).build();
+    }
+
+    @Bean(destroyMethod = "close")
+    SchedulerClient schedulerClient(StudyRoomProperties props) {
+        return SchedulerClient.builder().httpClientBuilder(httpClient(props.getAws())).build();
     }
 
     @Bean(destroyMethod = "shutdown")
     RedissonClient redissonClient(StudyRoomProperties props) {
+        StudyRoomProperties.Aws aws = props.getAws();
         Config config = new Config();
-        config.useSingleServer().setAddress(props.getAws().getRedisAddress());
+        // Redis가 죽었을 때 한 호출이 수 초씩 붙잡히지 않도록 제한 시간과 재시도를 짧게 둔다(fail-open 어댑터가 빨리 넘어가게).
+        config.useSingleServer()
+                .setAddress(aws.getRedisAddress())
+                .setTimeout(aws.getRedisTimeoutMillis())
+                .setConnectTimeout(aws.getRedisConnectTimeoutMillis())
+                .setRetryAttempts(aws.getRedisRetryAttempts())
+                .setRetryInterval(aws.getRedisRetryIntervalMillis());
         return Redisson.create(config);
     }
 
@@ -113,7 +129,8 @@ public class AwsConfig {
 
     @Bean
     IAdmissionQueue admissionQueue(SqsClient sqs, StudyRoomProperties props, ObjectMapper json) {
-        return new SqsAdmissionQueue(sqs, props.getAws().getAdmissionQueueUrl(), json);
+        return new SqsAdmissionQueue(sqs, props.getAws().getAdmissionQueueUrl(), json,
+                props.getAws().getNackBackoffSeconds());
     }
 
     @Bean
@@ -256,7 +273,8 @@ public class AwsConfig {
     TimerQueueListener timerQueueListener(SqsClient sqs, StudyRoomProperties props, ObjectMapper json,
                                           NoShowTimeoutHandler noShow, SessionEndHandler sessionEnd,
                                           AllocationProcessor processor) {
-        TimerQueueListener listener = new TimerQueueListener(sqs, props.getAws().getTimerQueueUrl(), json);
+        TimerQueueListener listener = new TimerQueueListener(sqs, props.getAws().getTimerQueueUrl(), json,
+                props.getAws().getTimerHandlerThreads());
         listener.onMessage(DelayedMessage.Type.NO_SHOW, noShow::onGraceExpired);
         listener.onMessage(DelayedMessage.Type.SLOT_END, sessionEnd::onSlotEnded);
         listener.onMessage(DelayedMessage.Type.SLOT_CLOSE, processor::onSlotClose);
@@ -283,7 +301,8 @@ public class AwsConfig {
     TimerQueueListener timerDeadLetterListener(SqsClient sqs, StudyRoomProperties props, ObjectMapper json,
                                                NoShowTimeoutHandler noShow, SessionEndHandler sessionEnd,
                                                DeadLetterHandler handler) {
-        TimerQueueListener listener = new TimerQueueListener(sqs, props.getAws().getTimerDlqUrl(), json);
+        TimerQueueListener listener = new TimerQueueListener(sqs, props.getAws().getTimerDlqUrl(), json,
+                props.getAws().getTimerHandlerThreads());
         listener.onMessage(DelayedMessage.Type.SLOT_CLOSE, handler::onSlotCloseFailed);
         listener.onMessage(DelayedMessage.Type.NO_SHOW, noShow::onGraceExpired);
         listener.onMessage(DelayedMessage.Type.SLOT_END, sessionEnd::onSlotEnded);
