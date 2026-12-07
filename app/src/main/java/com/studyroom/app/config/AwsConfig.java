@@ -212,8 +212,9 @@ public class AwsConfig {
     // ---- Control: 가용성 ----
 
     @Bean
-    OutboxPublisher outboxPublisher(JdbcReservationRepository repository, IDelayedMessage delayed, INotifier notifier) {
-        return new OutboxPublisher(repository, delayed, notifier);
+    OutboxPublisher outboxPublisher(JdbcReservationRepository repository, IDelayedMessage delayed, INotifier notifier,
+                                    ICreditLedger credits) {
+        return new OutboxPublisher(repository, delayed, notifier, credits);
     }
 
     @Bean

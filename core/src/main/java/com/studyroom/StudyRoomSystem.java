@@ -132,7 +132,7 @@ public final class StudyRoomSystem implements AutoCloseable {
                 new ExamCreditPeriod(semester, examStore));
         bookingRules = new BookingRules(config.hours(), examStore, BookingRules.DEFAULT_DAYS_AHEAD, config.maxPendingPerPerson());
 
-        OutboxPublisher publisher = new OutboxPublisher(repo, scheduler, notifier);
+        OutboxPublisher publisher = new OutboxPublisher(repo, scheduler, notifier, credits);
         lifecycle = new ReservationLifecycle(repo, publisher, scheduler, slotCache, credits, clock, config.grace());
         checkIn = new CheckInService(lifecycle);
         noShowHandler = new NoShowTimeoutHandler(lifecycle);
