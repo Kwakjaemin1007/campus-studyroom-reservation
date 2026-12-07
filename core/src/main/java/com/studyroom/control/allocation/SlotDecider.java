@@ -30,14 +30,21 @@ final class SlotDecider {
         Map<String, ReservationRequest> byId = new HashMap<>();
         for (ReservationRequest q : requests) byId.put(q.id(), q);
         List<AllocationDecision> decisions = h.policy().allocate(requests, new SlotState(slot, isTakenOrUnknown(slot)));
+        // 확정부터 기록한다. 보류 목록을 읽은 뒤 승자가 취소되는 등으로 확정되지 못했으면(DUPLICATE),
+        // 그 요청을 빼고 남은 요청으로 다시 판정한다. 그대로 두면 나머지가 OUTBID로 거절되고 자리만 빈다.
         for (AllocationDecision d : decisions) {
             ReservationRequest q = byId.get(d.requestId());
-            if (q == null) continue;
-            if (d.outcome() == AllocationDecision.Outcome.CONFIRM) {
-                lifecycle.confirm(q, d, h.version(), h.name()); // 자리 캐시 표시는 예약 구역이 한다
-            } else {
-                lifecycle.reject(q, d.reason(), h.version(), h.name());
+            if (q == null || d.outcome() != AllocationDecision.Outcome.CONFIRM) continue;
+            IAllocationOutcome.ConfirmResult result = lifecycle.confirm(q, d, h.version(), h.name()); // 자리 캐시 표시는 예약 구역이 한다
+            if (result == IAllocationOutcome.ConfirmResult.DUPLICATE && requests.size() > 1) {
+                decide(requests.stream().filter(r -> r != q).toList(), slot, h);
+                return;
             }
+        }
+        for (AllocationDecision d : decisions) {
+            ReservationRequest q = byId.get(d.requestId());
+            if (q == null || d.outcome() == AllocationDecision.Outcome.CONFIRM) continue;
+            lifecycle.reject(q, d.reason(), h.version(), h.name());
         }
     }
 

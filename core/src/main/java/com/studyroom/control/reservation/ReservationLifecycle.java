@@ -32,7 +32,8 @@ import java.util.Optional;
  * 여기서는 "현재 상태가 허용하면 조건부 갱신한다"만 한다.
  *
  * 크레딧 규칙(팀 미정이라 임시): 보류 요청이 취소·거절되면 환불, 낙찰되면 차감,
- * 확정 뒤의 취소와 노쇼는 환불하지 않는다. 함께 신청한 예약은 구성원마다 자기 몫을 보류한다.
+ * 확정 뒤의 취소와 노쇼는 환불하지 않는다. 환불·차감은 상태 변경과 같은 트랜잭션에 outbox(CREDIT_REFUND/CREDIT_SETTLE)로
+ * 남기고 OutboxPublisher가 처리한다. 중간에 실패해도 보류가 남지 않고 Relay가 끝날 때까지 다시 한다. 함께 신청한 예약은 구성원마다 자기 몫을 보류한다.
  * 알림은 신청자뿐 아니라 등록된 구성원 전원에게 간다.
  *
  * 쓰는 쪽은 필요한 역할만 받는다(인터페이스 분리):
@@ -91,9 +92,10 @@ public final class ReservationLifecycle implements IAllocationOutcome, IAttendan
         try {
             if (existing.isPresent()) {
                 if (ReservationState.of(existing.get().status()).confirm().isEmpty()) return ConfirmResult.DUPLICATE;
+                // 낙찰 차감은 확정과 같은 트랜잭션에 outbox로 남긴다. 차감이 실패해도 Relay가 끝날 때까지 다시 한다.
+                if (q.bidAmount() > 0) outbox.add(0, OutboxEntry.creditSettle(q.id()));
                 int rows = repository.confirmRequested(q.id(), policyVersion, policyName, d.charge(), outbox);
                 if (rows == 0) return ConfirmResult.DUPLICATE;
-                credits.settle(q.id(), d.charge());
             } else {
                 repository.saveConfirmed(Reservation.from(q, ReservationStatus.CONFIRMED, null,
                         policyVersion, policyName, d.charge(), now), outbox);
@@ -113,8 +115,10 @@ public final class ReservationLifecycle implements IAllocationOutcome, IAttendan
 
     @Override
     public void reject(ReservationRequest q, String reason, int policyVersion, String policyName) {
-        List<OutboxEntry> outbox = notifyMembers(q.id(), q.userId(), q.memberIds(),
-                NotificationEvent.Type.REJECTED, "예약이 거절되었습니다: " + reason);
+        List<OutboxEntry> outbox = new ArrayList<>(notifyMembers(q.id(), q.userId(), q.memberIds(),
+                NotificationEvent.Type.REJECTED, "예약이 거절되었습니다: " + reason));
+        // 보류가 있을 수 있는 거절은 환불도 같은 트랜잭션에 남긴다(보류가 없으면 환불은 아무 일도 하지 않는다).
+        if (q.bidAmount() > 0) outbox.add(0, OutboxEntry.creditRefund(q.id()));
         Optional<Reservation> existing = repository.findById(q.id());
         int rows = 0;
         if (existing.isPresent()) {
@@ -130,10 +134,7 @@ public final class ReservationLifecycle implements IAllocationOutcome, IAttendan
                 // 이미 기록된 요청이다.
             }
         }
-        if (rows == 1) {
-            credits.refund(q.id());
-            publisher.publishAll(outbox);
-        }
+        if (rows == 1) publisher.publishAll(outbox);
     }
 
     @Override
@@ -172,10 +173,11 @@ public final class ReservationLifecycle implements IAllocationOutcome, IAttendan
         Reservation r = found.get();
         Optional<ReservationStatus> next = ReservationState.of(r.status()).cancel();
         if (next.isEmpty()) return TransitionResult.NO_OP;
-        List<OutboxEntry> outbox = notifyMembers(id, r.userId(), r.memberIds(), NotificationEvent.Type.CANCELED, message);
+        List<OutboxEntry> outbox = new ArrayList<>(notifyMembers(id, r.userId(), r.memberIds(), NotificationEvent.Type.CANCELED, message));
+        // 접수 중 취소만 환불한다(확정 뒤 취소는 환불 없음). 환불은 상태 변경과 같은 트랜잭션에 남긴다.
+        if (r.status() == ReservationStatus.REQUESTED && r.bidAmount() > 0) outbox.add(0, OutboxEntry.creditRefund(id));
         int rows = repository.updateStatusIf(id, r.status(), next.get(), reason, outbox);
         if (rows == 0) return TransitionResult.NO_OP;
-        if (r.status() == ReservationStatus.REQUESTED) credits.refund(id);
         if (r.status() == ReservationStatus.CONFIRMED) {
             releaseSlotQuietly(r.slot());
             cancelTimerQuietly(id);

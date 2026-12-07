@@ -15,6 +15,8 @@ dependencies {
     implementation platform('software.amazon.awssdk:bom:2.29.0')
     implementation 'software.amazon.awssdk:sqs'
     implementation 'software.amazon.awssdk:scheduler'
+    // sqs·scheduler는 apache-client를 runtime으로만 끌어와서, 연결 풀을 코드에서 설정하려면 컴파일 의존성으로 선언해야 한다(버전은 BOM)
+    implementation 'software.amazon.awssdk:apache-client'
     implementation 'org.redisson:redisson:3.37.0'
 
     // RDS 엔진이 아직 미정이라 두 드라이버를 모두 둔다. 정해지면 하나를 지운다.

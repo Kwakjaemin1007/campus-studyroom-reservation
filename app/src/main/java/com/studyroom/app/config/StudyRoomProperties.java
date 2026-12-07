@@ -22,6 +22,8 @@ public class StudyRoomProperties {
     private int globalRate = 5000;
     private String initialPolicy = "FCFS";
     private int minPartySize = 2;
+    /** 이 횟수만큼 받아도 실패하면 DLQ로 간다. aws 프로필에서는 큐의 redrive 설정(Terraform max_receive_count)과 같은 값으로 맞춘다. */
+    private Integer maxReceiveCount;
     private final Aws aws = new Aws();
 
     public SystemConfig toSystemConfig() {
@@ -31,7 +33,7 @@ public class StudyRoomProperties {
                 ? Duration.ofSeconds(collectWindowSeconds) : Duration.ofMinutes(collectWindowMinutes);
         return new SystemConfig(workers, d.lockLease(), grace,
                 collectWindow, initialCredits, pricing, perUserRate, globalRate,
-                d.maxReceiveCount(), d.switchIdleWait(), d.switchLease(), initialPolicy, minPartySize);
+                maxReceiveCount != null ? maxReceiveCount : d.maxReceiveCount(), d.switchIdleWait(), d.switchLease(), initialPolicy, minPartySize);
     }
 
     public static class Aws {
@@ -43,6 +45,18 @@ public class StudyRoomProperties {
         private String schedulerRoleArn;
         private String schedulerGroup = "default";
         private String redisAddress;
+        // Redis 장애 때 빨리 실패해서 fail-open 경로로 넘어가게 하는 짧은 제한 시간 (Redisson 기본값은 3초 x 재시도 4회)
+        private int redisTimeoutMillis = 300;
+        private int redisConnectTimeoutMillis = 500;
+        private int redisRetryAttempts = 1;
+        private int redisRetryIntervalMillis = 100;
+        // SQS·Scheduler 클라이언트의 HTTP 연결 풀 (SDK 기본은 연결 50개)
+        private int httpMaxConnections = 200;
+        private int httpConnectionAcquisitionTimeoutMillis = 2000;
+        // timer 큐 메시지를 동시에 처리할 스레드 수
+        private int timerHandlerThreads = 4;
+        // 접수 큐 nack 때 다시 보이기까지 기다리는 기본 초. 수신 횟수만큼 두 배씩 늘고 최대 30초
+        private int nackBackoffSeconds = 2;
 
         public String getAdmissionQueueUrl() { return admissionQueueUrl; }
         public void setAdmissionQueueUrl(String v) { this.admissionQueueUrl = v; }
@@ -60,6 +74,22 @@ public class StudyRoomProperties {
         public void setSchedulerGroup(String v) { this.schedulerGroup = v; }
         public String getRedisAddress() { return redisAddress; }
         public void setRedisAddress(String v) { this.redisAddress = v; }
+        public int getRedisTimeoutMillis() { return redisTimeoutMillis; }
+        public void setRedisTimeoutMillis(int v) { this.redisTimeoutMillis = v; }
+        public int getRedisConnectTimeoutMillis() { return redisConnectTimeoutMillis; }
+        public void setRedisConnectTimeoutMillis(int v) { this.redisConnectTimeoutMillis = v; }
+        public int getRedisRetryAttempts() { return redisRetryAttempts; }
+        public void setRedisRetryAttempts(int v) { this.redisRetryAttempts = v; }
+        public int getRedisRetryIntervalMillis() { return redisRetryIntervalMillis; }
+        public void setRedisRetryIntervalMillis(int v) { this.redisRetryIntervalMillis = v; }
+        public int getHttpMaxConnections() { return httpMaxConnections; }
+        public void setHttpMaxConnections(int v) { this.httpMaxConnections = v; }
+        public int getHttpConnectionAcquisitionTimeoutMillis() { return httpConnectionAcquisitionTimeoutMillis; }
+        public void setHttpConnectionAcquisitionTimeoutMillis(int v) { this.httpConnectionAcquisitionTimeoutMillis = v; }
+        public int getTimerHandlerThreads() { return timerHandlerThreads; }
+        public void setTimerHandlerThreads(int v) { this.timerHandlerThreads = v; }
+        public int getNackBackoffSeconds() { return nackBackoffSeconds; }
+        public void setNackBackoffSeconds(int v) { this.nackBackoffSeconds = v; }
     }
 
     public Aws getAws() { return aws; }
@@ -85,4 +115,6 @@ public class StudyRoomProperties {
     public void setInitialPolicy(String v) { this.initialPolicy = v; }
     public int getMinPartySize() { return minPartySize; }
     public void setMinPartySize(int v) { this.minPartySize = v; }
+    public Integer getMaxReceiveCount() { return maxReceiveCount; }
+    public void setMaxReceiveCount(Integer v) { this.maxReceiveCount = v; }
 }

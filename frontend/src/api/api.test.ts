@@ -448,6 +448,42 @@ describe('번호표 지켜보기', () => {
     expect(seen).toEqual(['REQUESTED:-', 'CONFIRMED:-', 'CHECKED_IN:-', 'COMPLETED:-']);
   });
 
+  it('번호표는 거절로 끝났는데 상세 조회만 실패하면, 옛 상세(접수 중)로 끝내지 않고 번호표를 따른다', async () => {
+    let round = 0;
+    const { api } = apiWith((req) => {
+      if (req.url.endsWith('/queue')) return { status: 404 };
+      if (req.url.includes('/reservations/')) {
+        // 첫 회는 접수 중으로 읽히고, 둘째 회는 상세 조회가 실패한다.
+        if (round === 1) {
+          return {
+            status: 200,
+            body: {
+              id: 'R-1', status: 'REQUESTED', reason: null, roomId: 'A', startsAt: '2026-11-18T05:00:00Z', policyName: 'CREDIT_BETTING',
+              policyVersion: 2, bidAmount: 20, chargedAmount: 0, requestedAt: null, updatedAt: null, checkInDeadline: null,
+            },
+          };
+        }
+        return 'network-error';
+      }
+      round++;
+      return round === 1
+        ? { status: 200, body: { ticketId: 'R-1', status: 'PENDING', detail: null } }
+        : { status: 200, body: { ticketId: 'R-1', status: 'REJECTED', detail: 'OUTBID' } };
+    });
+
+    const last = await new Promise<{ status: string; reason: string | null }>((resolve) => {
+      watchTicket(
+        api,
+        'R-1',
+        (e) => {
+          if (e.ticket.settled) resolve({ status: e.status, reason: e.ticket.reasonCode });
+        },
+        { intervalsMs: [1] },
+      );
+    });
+    expect(last).toEqual({ status: 'REJECTED', reason: 'OUTBID' });
+  });
+
   it('너무 오래 대기 상태면 timedOut 으로 알리고 멈춘다', async () => {
     const { api } = apiWith((req) =>
       req.url.endsWith('/queue') || req.url.includes('/reservations/')

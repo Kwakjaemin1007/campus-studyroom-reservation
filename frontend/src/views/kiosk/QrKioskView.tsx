@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BUILDINGS } from '@/catalog/campusCatalog';
+import { BUILDINGS, findRoom } from '@/catalog/campusCatalog';
 import { hrefOf } from '@/app/useHashRoute';
 import { toApiError, type ApiError } from '@/domain/errors';
+import { kioskScanBlockReason, KIOSK_ROOM_REQUIRED_MESSAGE } from '@/domain/kiosk';
 import type { CheckInOutcome, CheckInResult } from '@/domain/reservation';
 import { useNow } from '@/hooks/useNow';
 import { kstDayLabel, kstTime } from '@/lib/time';
@@ -66,7 +67,9 @@ const ROOM_KEY = 'studyroom.kiosk.roomId';
 
 function loadRoom(): string {
   try {
-    return window.localStorage.getItem(ROOM_KEY) ?? '';
+    // 목록에 없는 호실(저장값이 낡았거나 지워진 경우)은 선택 안 함으로 본다.
+    const saved = window.localStorage.getItem(ROOM_KEY) ?? '';
+    return findRoom(saved) ? saved : '';
   } catch {
     return '';
   }
@@ -95,11 +98,13 @@ const LOG_SIZE = 5;
 export function QrKioskView({ initialCode }: { initialCode: string | null }) {
   const now = useNow(1000);
   const [payload, setPayload] = useState(initialCode ?? '');
-  /** 이 기기의 호실. 비어 있으면 호실을 확인하지 않는다(어느 방 예약이든 받음) */
+  /** 이 기기의 호실. 비어 있으면 스캔하지 않는다(호실을 골라야 WRONG_ROOM 확인이 동작한다) */
   const [roomId, setRoomId] = useState(loadRoom);
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<CheckInResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
+  /** 스캔을 보내기 전에 막은 이유(호실 미선택 등) */
+  const [guardMessage, setGuardMessage] = useState<string | null>(null);
   const [log, setLog] = useState<readonly CheckInResult[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -112,11 +117,19 @@ export function QrKioskView({ initialCode }: { initialCode: string | null }) {
   async function scan(e: FormEvent) {
     e.preventDefault();
     const value = payload.trim();
-    if (!value || scanning) return;
+    if (scanning) return;
+    const blocked = kioskScanBlockReason(roomId, value);
+    if (blocked) {
+      setResult(null);
+      setError(null);
+      setGuardMessage(blocked);
+      return;
+    }
+    setGuardMessage(null);
     setScanning(true);
     setError(null);
     try {
-      const next = await api.qrDevice.scanRaw(value, roomId ? { roomId } : undefined);
+      const next = await api.qrDevice.scanRaw(value, { roomId });
       setResult(next);
       setLog((prev) => [next, ...prev].slice(0, LOG_SIZE));
       setPayload('');
@@ -173,9 +186,10 @@ export function QrKioskView({ initialCode }: { initialCode: string | null }) {
               onChange={(e) => {
                 setRoomId(e.target.value);
                 saveRoom(e.target.value);
+                setGuardMessage(null);
               }}
             >
-              <option value="">지정 안 함 (호실 확인 안 함)</option>
+              <option value="">호실을 선택하세요</option>
               {BUILDINGS.map((b) => (
                 <optgroup key={b.id} label={b.name}>
                   {b.rooms.map((r) => (
@@ -187,6 +201,12 @@ export function QrKioskView({ initialCode }: { initialCode: string | null }) {
               ))}
             </select>
           </div>
+
+          {roomId === '' ? (
+            <p className="banner-warn m-0" role="alert">
+              {KIOSK_ROOM_REQUIRED_MESSAGE}
+            </p>
+          ) : null}
 
           <form className="flex flex-col gap-2" onSubmit={(e) => void scan(e)}>
             <label className="field-label mb-0" htmlFor="qr-payload">
@@ -202,7 +222,7 @@ export function QrKioskView({ initialCode }: { initialCode: string | null }) {
               autoComplete="off"
               spellCheck={false}
             />
-            <button type="submit" className="btn-primary h-12 text-md" disabled={scanning || payload.trim() === ''}>
+            <button type="submit" className="btn-primary h-12 text-md" disabled={scanning || roomId === '' || payload.trim() === ''}>
               {scanning ? '확인하는 중' : '스캔'}
             </button>
             <p className="m-0 text-xs text-sub">
@@ -213,7 +233,12 @@ export function QrKioskView({ initialCode }: { initialCode: string | null }) {
 
         <section className="flex min-w-0 flex-col gap-5" aria-label="결과">
           <div aria-live="assertive" aria-atomic="true">
-            {error ? (
+            {guardMessage ? (
+              <div className="rounded-lg border border-warn-line bg-warn-tint p-6 text-warn">
+                <p className="m-0 text-xl font-semibold">스캔할 수 없습니다</p>
+                <p className="m-0 mt-2 text-md">{guardMessage}</p>
+              </div>
+            ) : error ? (
               <div className="rounded-lg border border-danger-line bg-danger-tint p-6 text-danger">
                 <p className="m-0 text-xl font-semibold">확인하지 못했습니다</p>
                 <p className="m-0 mt-2 text-md">{error.userMessage} 다시 스캔해 주세요.</p>

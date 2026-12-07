@@ -55,5 +55,5 @@ export function createApi(config: ApiConfig): Api {
 
 export type { Api } from './ports';
 export * from './ports';
-export { watchTicket, watchSwitch, FAST_INTERVALS, SLOW_INTERVALS } from './adapters/watchers';
-export type { TicketWatchEvent, SwitchWatchEvent } from './adapters/watchers';
+export { watchTicket, watchSwitch, FAST_INTERVALS, SLOW_INTERVALS, SWITCH_WATCH_MAX_WAIT_MS } from './adapters/watchers';
+export type { TicketWatchEvent, SwitchWatchEvent, SwitchWatchOptions } from './adapters/watchers';

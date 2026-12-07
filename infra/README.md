@@ -225,10 +225,18 @@ Scheduler 역할은 timer 큐에 `sqs:SendMessage`만 가진다.
 ## 알려진 위험과 모르는 것
 
 - Terraform·Docker·스크립트를 실제로 실행해 보지 못했다. 위 "확인한 것과 못 한 것" 참고. 첫 `apply`에서 인자 이름이나 서브넷 제약 오류가 날 수 있다.
-- 앱의 `SqsClient.create()`는 기본 HTTP 클라이언트(연결 50개)를 쓴다. 동시 1,000건이 접수 큐에 `SendMessage`를 보내는 구간에서 연결 대기가
-  접수 p95를 밀 수 있다. 기록해 둔 수치가 목표에 못 미치면 `AwsConfig`에서 클라이언트의 `maxConnections`를 올리는 것을 먼저 본다(코드 변경이라 이번에는 하지 않았다).
+- 앱의 `SqsClient`·`SchedulerClient`는 Apache HTTP 클라이언트로 만들고 연결 풀을 200개(`studyroom.aws.http-max-connections`),
+  연결 대기 2초로 둔다(SDK 기본은 50개 / 10초). 접수 워커 16개가 롱 폴링으로 연결을 잡고 있어서 기본값이면 `SendMessage`가 연결 대기로 밀릴 수 있었다.
 - 접수 큐는 슬롯 키가 그룹 ID라 슬롯마다 순서대로 한 건씩 처리된다. 슬롯당 25건, 워커 16개로 최종 결과 p95 3초가 빠듯할 수 있다. `workers`를 올려 비교한다.
-- Redisson에 시간 제한 설정이 없다(기본 재시도 3회 x 1.5초). Redis가 죽은 동안 접수 응답이 수 초로 늘 수 있다. QAS-5는 정합성(5xx 0, 이중 예약 0)이 목표다.
+- Redisson의 제한 시간을 짧게 뒀다(`studyroom.aws.redis-timeout-millis` 300ms, `redis-connect-timeout-millis` 500ms,
+  `redis-retry-attempts` 1, `redis-retry-interval-millis` 100ms. Redisson 기본은 3초 x 재시도 4회). Redis가 죽어도 호출 하나가 약 0.5초 안에 실패하고 fail-open 경로로 넘어간다.
+  반대로 ElastiCache 장애 조치나 순간 지연에도 예외가 쉽게 나므로 QAS-5 말고 피크 측정 중 Redis 예외가 늘면 이 값을 먼저 본다. QAS-5는 정합성(5xx 0, 이중 예약 0)이 목표다.
+- timer 큐의 가시성 제한은 120초다(예전 30초). 앱은 받은 최대 10건을 스레드 4개(`studyroom.aws.timer-handler-threads`)로 동시에 처리한다.
+  가시성을 바꾸면 `messaging.tf`의 `visibility_timeout_seconds`와 함께 본다. 접수 큐는 30초 그대로다.
+- 접수 큐 nack은 즉시 재전달하지 않고 수신 횟수에 따라 2초, 4초, 8초... (최대 30초) 뒤에 다시 보이게 한다(`studyroom.aws.nack-backoff-seconds`).
+  일시 오류가 수 ms 안에 `maxReceiveCount`를 다 써서 DLQ로 가던 문제를 막는다. 같은 FIFO 그룹은 그동안 대기한다.
+- DB·Redis·AWS SDK 예외는 `ApiExceptionHandler`가 503 `{"error": ...}` + `Retry-After: 1`로 바꾼다(예전에는 500). k6의 5xx 집계에는 여전히 잡힌다.
+- `maxReceiveCount`는 `studyroom.max-receive-count`(기본 3)로 바꿀 수 있다. Terraform `max_receive_count`와 같은 값으로 맞춘다.
 - ALB와 앱은 HTTP(80)다. 토큰은 시험용 문자열(`Bearer user:학번`)이고 인증서·도메인은 없다. 내 IP로만 열려 있다.
 - DB 비밀번호는 SSM SecureString에 있지만 Terraform 상태 파일에는 평문으로 남는다. 상태 파일을 공유하지 않는다.
 - 같은 계정에 이름이 같은 리소스(`studyroom-*`)가 있으면 충돌한다. 두 팀원이 각자 올릴 때는 `-var name_prefix=studyroomN`.

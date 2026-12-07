@@ -119,8 +119,8 @@ export function ReservationProgress({ event, policyName, ctx, startsAt, graceMin
   if (event.timedOut) {
     return (
       <p className="banner-warn m-0">
-        서버에서 이 신청의 처리 결과를 확인하지 못했습니다. 서버가 다시 시작되었을 수 있습니다. 시간표를 확인하고 필요하면
-        다시 신청해 주세요.
+        아직 이 신청의 처리 결과를 확인하지 못했습니다. 신청이 몰려 처리가 늦어지고 있을 수 있어 자동 확인은 멈췄습니다.
+        시간표에서 자리 상태를 확인하고, 계속 결과가 없으면 다시 신청해 주세요.
       </p>
     );
   }

@@ -63,7 +63,8 @@ const DEFAULT_COPY: Readonly<Record<ApiErrorKind, string>> = {
   policy_switching: '배정 규칙을 바꾸는 중이라 잠시 신청을 받지 않습니다. 잠시 후 다시 시도해 주세요.',
   not_cancelable: '취소할 수 없는 상태의 예약입니다.',
   switch_conflict: '지금은 정책을 바꿀 수 없습니다.',
-  rate_limited: '요청이 많습니다. 잠시 후 자동으로 다시 시도합니다.',
+  // 자동 재시도(withRetry)를 다 쓴 뒤에 화면에 남는 문구다. 더 이상 자동으로 보내지 않으므로 직접 다시 누르게 안내한다.
+  rate_limited: '요청이 몰려 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
   unavailable: '서버가 잠시 요청을 받지 못하고 있습니다. 다시 시도해 주세요.',
   server: '서버에서 오류가 발생했습니다.',
   network: '서버에 연결할 수 없습니다. 네트워크를 확인해 주세요.',
@@ -93,6 +94,9 @@ export class ApiError extends Error {
     if (this.kind === 'booking_rule' && this.serverMessage) {
       const i = this.serverMessage.indexOf(':');
       return i >= 0 ? this.serverMessage.slice(i + 1) : this.serverMessage;
+    }
+    if (this.kind === 'rate_limited' && this.retryAfterMs !== null && this.retryAfterMs > 0) {
+      return `요청이 몰려 처리하지 못했습니다. ${Math.max(1, Math.ceil(this.retryAfterMs / 1000))}초 뒤에 다시 시도해 주세요.`;
     }
     return DEFAULT_COPY[this.kind];
   }
