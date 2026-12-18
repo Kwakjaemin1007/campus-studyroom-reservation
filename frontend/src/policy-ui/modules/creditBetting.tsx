@@ -2,8 +2,8 @@ import { Fact, FactList, RuleNote } from '../parts';
 import { definePolicyUI, type FieldErrors, type PolicyFormContext } from '../types';
 
 /**
- * 크레딧 베팅(CreditBettingPolicy): 접수 창이 닫힌 뒤 가장 많이 건 신청이 확정된다.
- * 규칙: 정수 1크레딧 단위, 비공개 입찰, 동점은 먼저 입찰한 사람, 탈락하면 환불.
+ * 크레딧 베팅(CreditBettingPolicy): 접수 창이 닫힌 뒤 팀 입찰액(1인당 × 인원)이 가장 큰 팀이 확정된다.
+ * 규칙: 정수 1크레딧 단위, 비공개 입찰, 동점은 노쇼가 적은 팀 → 인원이 많은 팀 → 먼저 접수한 팀(11/19 회의), 탈락하면 환불.
  */
 interface BettingDraft {
   /** 입력 중인 글자 그대로. 비어 있을 수 있다 */
@@ -26,7 +26,7 @@ export const creditBettingPolicyUI = definePolicyUI<BettingDraft>({
   policy: 'CREDIT_BETTING',
   label: '크레딧 베팅',
   timing: 'AT_CLOSE',
-  rule: '접수 마감 후 가장 많이 건 신청이 확정됩니다. 같으면 먼저 입찰한 신청입니다.',
+  rule: '접수 마감 후 팀 입찰액(1인당 × 인원)이 가장 큰 팀이 확정됩니다. 같으면 노쇼가 적은 팀, 그다음 인원이 많은 팀입니다.',
   needs: ['credits'],
 
   createDraft: () => ({ bid: String(MIN_BID) }),

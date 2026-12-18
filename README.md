@@ -5,9 +5,9 @@ Control의 세 구역(성능·변경 용이성·가용성)을 그대로 코드�
 
 | 모듈 | 내용 | 상태 |
 | --- | --- | --- |
-| `core` | 순수 Java 17. 아키텍처 전체와 메모리 Device 구현, 테스트 98개, QAS 데모 | 빌드·테스트 통과 확인 |
-| `app` | Spring Boot 3. REST API와 AWS Adapter(SQS·Redis·RDS·EventBridge Scheduler) | 기본 프로필 기동과 예약 접수(202)는 확인함(2026-11-16). **그 뒤 추가한 조회 API(`QueryController`)와 aws 프로필은 Spring으로 빌드·실행해 본 적 없음** |
-| `frontend` | React + TypeScript + Tailwind. 학생 예약·관리자 정책 콘솔·QR 키오스크 화면 | 타입 검사·빌드·단위 테스트 106개 통과. 서버 없이 여는 데모 빌드(`npm run build:demo`)도 있다. 코어 로직을 띄운 검증용 서버에 붙여 전체 시나리오 확인. 어댑터↔컨트롤러 계약은 `contract.test.ts`로 점검. Spring 서버(`bootRun`)에 붙여 본 적은 없음(아래 "Spring 서버와 화면 연결"로 확인) |
+| `core` | 순수 Java 17. 아키텍처 전체와 메모리 Device 구현, 테스트 122개, QAS 데모 | 빌드·테스트 통과 확인 |
+| `app` | Spring Boot 3. REST API와 AWS Adapter(SQS·Redis·RDS·EventBridge Scheduler) | 기본 프로필 기동과 예약 접수(202) 확인(2026-11-16). aws 프로필로 서울 리전 ECS Fargate에 배포해 QAS-1·3·5를 3회씩 측정(2026-12-08, `infra/README.md` "측정 결과") |
+| `frontend` | React + TypeScript + Tailwind. 학생 예약·관리자 정책 콘솔·QR 키오스크 화면 | 타입 검사·빌드·단위 테스트 142개 통과. 서버 없이 여는 데모 빌드(`npm run build:demo`)도 있다. 코어 로직을 띄운 검증용 서버에 붙여 전체 시나리오 확인. 어댑터↔컨트롤러 계약은 `contract.test.ts`로 점검. Spring 서버(`bootRun`)에 붙여 본 적은 없음(아래 "Spring 서버와 화면 연결"로 확인) |
 
 ## 업무 규칙 (11/19 회의)
 
@@ -35,7 +35,7 @@ Control의 세 구역(성능·변경 용이성·가용성)을 그대로 코드�
 JDK 17 이상이 필요하다.
 
 ```bash
-./gradlew :core:test          # 테스트 98개
+./gradlew :core:test          # 테스트 122개
 ./gradlew :core:run           # QAS 시나리오 4개를 돌려 결과 출력
 ./gradlew :app:bootRun        # REST 서버 (기본 프로필 = 메모리 Device, AWS 불필요)
 ```
@@ -172,7 +172,8 @@ core/src/main/java/com/studyroom
 ## QAS 확인 결과
 
 `./gradlew :core:run`의 출력이다(2026-11-16, 메모리 구현). 지연 시간은 AWS에서의 수치가 아니다.
-여기서 확인되는 것은 정합성 기준이고, 접수 p95 300ms·결과 p95 3초는 AWS에 올려 k6로 재야 한다.
+여기서 확인되는 것은 정합성 기준이다. 접수 p95 300ms·결과 p95 3초는 AWS에서 k6로 쟀고(2026-12-08, 3회 모두 기준 안),
+결과는 `infra/README.md`의 "측정 결과"에 있다. 지연 조건을 바꾼 메모리 시뮬레이션은 `docs/measurements/aws-estimate.md`.
 
 | QAS | 시나리오 | 결과 |
 | --- | --- | --- |
@@ -266,8 +267,9 @@ core/src/main/java/com/studyroom
 
 2026-11-16에 맥북(JDK 21)에서 `./gradlew :app:bootRun`으로 기본 프로필이 뜨고 `POST /reservations`가 202를
 돌려주는 것까지 확인했다. 그 뒤에 추가한 `QueryController`·`QueryApi` 빈 등록은 같은 방식의 컴파일 검사와, 실제
-컨트롤러 클래스를 JDK 내장 HTTP 서버에 얹은 검증용 서버(저장소에는 없음)로만 확인했다. Spring으로는 아직 띄워 보지
-않았으므로 `./gradlew :app:bootRun` 뒤 위의 조회 호출 예시로 확인한다.
+컨트롤러 클래스를 JDK 내장 HTTP 서버에 얹은 검증용 서버(저장소에는 없음)로 먼저 확인했고, 2026-12-08에는 같은 app을
+`aws` 프로필로 ECS Fargate에 올려 조회 API를 포함한 k6 측정을 했다(`infra/README.md` "측정 결과"). 로컬 기본 프로필에
+화면을 붙여 보는 것은 위 "Spring 서버와 화면 연결" 절차로 확인한다.
 
 처음 한 번은 인터넷이 되는 환경에서 아래 순서로 확인한다. 컴파일 오류가 나면 아래 세 곳을 먼저 본다.
 
